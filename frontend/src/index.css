@@ -1,0 +1,128 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/*
+ * SugarCane Connect design tokens.
+ * brand  = deep forest green (primary actions, active states)
+ * accent = teal (secondary emphasis, highlights, focus ring)
+ * navy   = sidebar and dark surfaces
+ * Neutrals use Tailwind's slate scale.
+ */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-brand-50: #eef8f2;
+  --color-brand-100: #d5eedf;
+  --color-brand-200: #acdcc1;
+  --color-brand-300: #78c39c;
+  --color-brand-400: #47a676;
+  --color-brand-500: #288a5a;
+  --color-brand-600: #1c6f48;
+  --color-brand-700: #17593b;
+  --color-brand-800: #154731;
+  --color-brand-900: #123b29;
+  --color-brand-950: #082116;
+
+  --color-accent-50: #effaf8;
+  --color-accent-100: #d5f2ee;
+  --color-accent-200: #ace4dc;
+  --color-accent-300: #74cdc2;
+  --color-accent-400: #42b0a5;
+  --color-accent-500: #28948b;
+  --color-accent-600: #1d7771;
+  --color-accent-700: #1b605c;
+  --color-accent-800: #1a4d4b;
+  --color-accent-900: #19403f;
+
+  --color-navy-600: #2b3a5c;
+  --color-navy-700: #1f2b47;
+  --color-navy-800: #17213a;
+  --color-navy-900: #111a2e;
+  --color-navy-950: #0b1221;
+
+  --color-canvas: #f5f7f6;
+
+  --radius-card: 0.875rem;
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-raised: 0 4px 6px -1px rgb(15 23 42 / 0.06), 0 10px 24px -6px rgb(15 23 42 / 0.12);
+
+  --animate-fade-in: fade-in 150ms ease-out;
+  --animate-slide-in-right: slide-in-right 200ms ease-out;
+  --animate-slide-in-left: slide-in-left 200ms ease-out;
+  --animate-toast-in: toast-in 200ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  @keyframes slide-in-left {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-canvas font-sans text-slate-800 antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent-500;
+  }
+  dialog::backdrop {
+    background: rgb(11 18 33 / 0.5);
+  }
+  dialog[open] {
+    @apply animate-fade-in;
+  }
+  ::selection {
+    @apply bg-accent-100 text-accent-900;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Mobile safe areas (iOS notch / home indicator) */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}

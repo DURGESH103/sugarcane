@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+backend/staticfiles/
+backend/media/
+backend/logs/*
+!backend/logs/.gitkeep
+*.sqlite3
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/playwright/.cache/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+
+# Dev / E2E SMS outbox files
+*sms-outbox.jsonl
+
+# Local browser-automation scratch
+.playwright-mcp/
+
+# Uploaded private documents
+backend/private-media/
+backend/e2e-private-media/

@@ -1,0 +1,230 @@
+# SugarCane Connect
+
+Farmer, cane procurement and payment management for a sugar factory.
+React web app (staff, admin and farmer portals) with a Django REST API on MySQL.
+
+> **Status: Phase 2, farmer management.** Phase 1 (sign-in for all three portals, roles and permissions,
+> user administration, audit trail, notifications, app shell) plus grower registration: online
+> self-registration with SMS verification, staff registration, document and bank verification,
+> duplicate detection, approval with Farmer IDs, suspension, CSV/Excel import and export, and the
+> farmer's own record in the portal. Weighbridge, payments and reports arrive in later phases.
+
+## Stack
+
+| Layer    | Technology |
+|----------|------------|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router, TanStack Query, React Hook Form + Zod, Lucide icons |
+| Backend  | Django 5.2, Django REST Framework, SimpleJWT, django-filter, drf-spectacular (OpenAPI), Celery |
+| Data     | MySQL 8, Redis (cache, rate limits, Celery broker) |
+| Tests    | Pytest (backend), Vitest + Testing Library (frontend), Playwright (end-to-end) |
+
+## Repository layout
+
+```
+backend/
+  config/            settings (base, dev, test, prod), root URLs, Celery app
+  apps/core/         API envelope, errors, pagination, request IDs, logging, health check
+  apps/accounts/     users, roles, permissions, JWT sessions, OTP, passwords, admin APIs
+  apps/audit/        append-only audit log
+  apps/notifications/ in-app notifications and SMS adapters
+frontend/
+  src/components/ui  design-system components (Button, DataTable, Dialog, Toast, …)
+  src/components/layout  staff/admin shell, farmer shell, sign-in layout
+  src/features/      auth, dashboard, users, roles, audit, notifications, profile
+  src/lib/           API client (token refresh, errors), formatting, hooks
+  e2e/               Playwright end-to-end tests
+docs/setup_mysql.sql one-time database and user setup
+```
+
+## Prerequisites
+
+- Python 3.12+ (developed on 3.13)
+- Node.js 22+
+- MySQL 8.0 or 8.4
+- Redis 5+ recommended (a Redis 3 Windows port works for development; see *Troubleshooting*)
+
+## 1. Database
+
+Create the database and an application user with its own password (never the root account):
+
+1. Choose a strong password and put it in `backend/.env` as `DB_PASSWORD` (step 2).
+2. Edit a copy of `docs/setup_mysql.sql`, replacing `CHANGE_ME_APP_PASSWORD` with that password.
+3. Run it as an administrator: `mysql -u root -p < setup_mysql.sql`
+
+The app user gets rights on `sugarcane_connect` and on `test_sugarcane_connect` (used by the test suite) only.
+
+## 2. Backend
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements/dev.txt
+copy .env.example .env            # macOS/Linux: cp .env.example .env
+```
+
+Edit `backend/.env`:
+
+- `DJANGO_SECRET_KEY` and `JWT_SIGNING_KEY`: two different long random strings, for example
+  `python -c "import secrets; print(secrets.token_urlsafe(50))"`
+- `DB_PASSWORD`, `DB_PORT` (3306 by default; MySQL 8.4 installers sometimes use 3307)
+- `REDIS_URL` if Redis is not on `127.0.0.1:6379`
+- `FIELD_ENCRYPTION_KEYS`: encrypts bank account numbers. Generate with
+  `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+- `FIELD_HASH_KEY`: a separate long random string, used to find duplicate bank accounts
+- `PRIVATE_MEDIA_DIR` (optional): where uploaded farmer documents are stored, default `backend/private-media/`
+
+> **Back up `FIELD_ENCRYPTION_KEYS` and `FIELD_HASH_KEY` with the database.** Without them, stored bank
+> account numbers cannot be read and duplicate checks stop matching. To rotate the encryption key, put the
+> new key first: `FIELD_ENCRYPTION_KEYS=<new>,<old>`. Old values stay readable. Never change `FIELD_HASH_KEY`
+> once data exists. Back up `private-media/` too: it holds the documents and is not served publicly.
+
+Then:
+
+```bash
+python manage.py migrate                    # creates tables and seeds the 7 roles + permissions
+python manage.py create_superadmin --username admin --full-name "Your Name" --email you@example.com
+python manage.py runserver                  # http://127.0.0.1:8000
+```
+
+`create_superadmin` prompts for the password (or reads `SUPERADMIN_PASSWORD` for scripted setups).
+
+**Optional demo accounts (development only).** This creates one user per role, all with the password you choose:
+
+```bash
+set DEMO_PASSWORD=<a password with letters and digits>     # PowerShell: $env:DEMO_PASSWORD="..."
+python manage.py seed_demo_users
+```
+
+| Username      | Role                 | Signs in at |
+|---------------|----------------------|-------------|
+| `admin`       | Super Admin          | `/admin/login` (or `/login`) |
+| `manager`     | Factory Manager      | `/admin/login` (or `/login`) |
+| `registrar`   | Registration Officer | `/login` |
+| `weighbridge` | Weighbridge Operator | `/login` |
+| `accounts`    | Accounts Manager     | `/login` |
+| `accountant`  | Accountant           | `/login` |
+| `9800000007`  | Farmer               | `/farmer/login` (password or SMS code) |
+
+**Optional demo farmers (development only).** This adds demo talukas and villages in Kolhapur and Pune, an
+approved farmer record for `9800000007`, and two applications waiting for review (`9800000011`, `9800000012`):
+
+```bash
+python manage.py seed_demo_farmers
+```
+
+**Villages and talukas.** States and Maharashtra's districts are created by the migrations. Talukas and
+villages come from your own list. Import them from a CSV file (see `docs/locations_template.csv`:
+`state,district,taluka,village,pincode`), or maintain them under *Farmers → Villages and talukas*:
+
+```bash
+python manage.py import_locations path/to/villages.csv --dry-run   # check only
+python manage.py import_locations path/to/villages.csv
+```
+
+In development, SMS messages such as sign-in codes are written to the backend console (`[DEV SMS] …`).
+
+**Background jobs.** Celery runs tasks inline in development. To run a worker:
+`celery -A config worker -l info` (on Windows add `--pool=solo`).
+
+## 3. Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev                                 # http://localhost:5173
+```
+
+The dev server proxies `/api` to `http://127.0.0.1:8000`, so the refresh cookie stays same-origin.
+Set `VITE_API_PROXY_TARGET` to point it elsewhere.
+
+## API documentation
+
+With the backend running:
+
+- Swagger UI: <http://127.0.0.1:8000/api/v1/docs/>
+- ReDoc: <http://127.0.0.1:8000/api/v1/redoc/>
+- OpenAPI schema: <http://127.0.0.1:8000/api/v1/schema/>
+
+In production the docs are restricted to signed-in staff.
+
+All responses use one envelope:
+
+```json
+{ "success": true, "data": { … }, "meta": { "pagination": { … } } }
+{ "success": false, "error": { "code": "validation_error", "message": "…", "fields": { … }, "request_id": "…" } }
+```
+
+## Tests
+
+```bash
+# Backend: uses the MySQL test database by default
+cd backend
+pytest                                      # add --cov=apps for coverage
+DB_ENGINE=sqlite pytest                     # quick run without MySQL (PowerShell: $env:DB_ENGINE="sqlite"; pytest)
+ruff check . && ruff format --check .
+
+# Frontend
+cd frontend
+npm test                                    # unit/component tests (Vitest)
+npm run lint && npm run typecheck && npm run format:check
+
+# End-to-end (Playwright). Starts its own API on :8001 with a throwaway SQLite DB
+# and serves the production build on :5174; it never touches your dev data.
+npx playwright install chromium             # first time only
+npm run e2e
+```
+
+The end-to-end run generates a fresh demo password each time and reads farmer sign-in codes
+from a file-based SMS outbox (`FileSMSBackend`), so no test-only API exists in the app.
+
+## Farmer registration (Phase 2)
+
+| Step | Who | Where |
+|------|-----|-------|
+| Register online: mobile + SMS code, details, bank, document photos | Farmer | `/register` (linked from the farmer sign-in page) |
+| Or register at the office | Registration Officer | *Farmers → Add farmer* |
+| Check documents, bank details and possible duplicates; verify | Registration Officer | *Pending registrations*, *Document verification* |
+| Approve (issues the Farmer ID `SCF-NNNNNN` and portal access) or reject | Factory Manager / Super Admin | *Pending registrations → Waiting for approval* |
+| Check application status | Farmer | `/register/status` |
+| See own record, update contact details, upload documents | Farmer | Farmer portal → *My record* |
+
+- **Status flow:** Pending → Verified → Approved ⇄ Suspended; Pending or Verified → Rejected. Changing a
+  verified farmer's details, bank account or documents sends the record back for review.
+- **Duplicates:** the same mobile number or bank account is refused outright. The same name together with
+  the same village, date of birth or relative's name is flagged and must be cleared before verification.
+- **Documents:** JPG, PNG or PDF up to 5 MB, checked by content (not by file name). Photos are re-encoded,
+  which removes location data. PDFs with scripts, attachments or encryption are refused. Aadhaar numbers
+  are never collected.
+- **Import:** *Farmers → Import*. Check the file first (nothing is saved), then import. All rows must be valid.
+  Imported farmers are approved straight away and keep their existing IDs if given.
+
+## Security model (Phase 1)
+
+- **Sessions:** short-lived access token (10 min) kept in memory only. The refresh token (7 days, rotated,
+  reuse detected) lives in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/v1/auth/`, and
+  refresh and logout also require a double-submit CSRF header.
+- **Revocation:** password change, password reset, role change and deactivation end all of a user's sessions.
+- **Brute force:** 5 failed sign-ins lock an account for 15 minutes; per-IP rate limits on sign-in, OTP and password endpoints.
+- **OTP:** 6 digits, stored hashed, valid 5 minutes, 3 attempts, 60 s resend cooldown, 5 per hour.
+  Responses are identical whether or not an account exists.
+- **Passwords:** Argon2 hashing, minimum 8 characters with a letter and a digit, common passwords rejected.
+  Admin-created accounts must change their temporary password at first sign-in.
+- **Access control:** every API checks permissions server-side. Roles grant permissions,
+  and individual users can have extra grants or denials. Super Admin always has full access.
+- **Audit:** sign-ins, failures, lockouts, password events, user and role changes are recorded with IP
+  and request ID. The log cannot be edited through the app.
+- **Farmer data (Phase 2):** bank account numbers are encrypted at rest and shown masked. Showing the full
+  number needs `farmers.view_bank` and is audited, as is opening a document. Documents are private files
+  served only through permission-checked API calls. Farmers can only ever reach their own record.
+
+## Troubleshooting
+
+- **`Vitest failed to find the current suite` on Windows with Git Bash.** Git Bash can start Node with a
+  lower-case drive letter (`d:\…`), which makes Vitest load two copies of itself. Run `cd /D/…`
+  (upper-case) or use PowerShell/cmd.
+- **Redis 3.x (old Windows port).** Supported for development; the cache is configured with `protocol: 2`.
+  Use Redis 6+ (or Memurai on Windows) in production.
+- **`Found another Vite dev process` when running `npm run e2e`.** The E2E suite serves a production build
+  with `vite preview` for this reason. Make sure ports 8001 and 5174 are free.
+- **MySQL "Access denied".** Check `DB_PORT`; MySQL 8.4 installers often use 3307 when 8.0 already holds 3306.

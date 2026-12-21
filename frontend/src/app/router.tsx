@@ -1,0 +1,259 @@
+import { lazy, Suspense } from 'react'
+import { createBrowserRouter, Outlet } from 'react-router'
+import { FarmerShell } from '@/components/layout/FarmerShell'
+import { StaffShell } from '@/components/layout/StaffShell'
+import { FullPageSpinner } from '@/components/ui'
+import { GuestOnly, HomeRedirect, RequireAuth, RequirePermission, RequirePortal } from '@/features/auth/guards'
+import { ChangePasswordPage } from '@/features/auth/pages/ChangePasswordPage'
+import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage'
+import { LoginPage } from '@/features/auth/pages/LoginPage'
+import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage'
+import { PERMISSIONS } from '@/features/auth/types'
+import { NotFoundPage, UnauthorizedPage } from '@/pages/ErrorPages'
+import { RouteErrorBoundary } from './RouteErrorBoundary'
+
+// Feature pages are loaded on demand to keep the first download small on mobile networks.
+const AuditLogPage = lazy(() => import('@/features/audit/pages/AuditLogPage').then((m) => ({ default: m.AuditLogPage })))
+const AdminDashboard = lazy(() => import('@/features/dashboard/pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })))
+const FarmerDashboard = lazy(() => import('@/features/dashboard/pages/FarmerDashboard').then((m) => ({ default: m.FarmerDashboard })))
+const StaffDashboard = lazy(() => import('@/features/dashboard/pages/StaffDashboard').then((m) => ({ default: m.StaffDashboard })))
+const NotificationsPage = lazy(() => import('@/features/notifications/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const ProfilePage = lazy(() => import('@/features/profile/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const RolesPage = lazy(() => import('@/features/roles/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
+const FarmersOverviewPage = lazy(() => import('@/features/farmers/pages/FarmersOverviewPage').then((m) => ({ default: m.FarmersOverviewPage })))
+const FarmerListPage = lazy(() => import('@/features/farmers/pages/FarmerListPage').then((m) => ({ default: m.FarmerListPage })))
+const FarmerDetailPage = lazy(() => import('@/features/farmers/pages/FarmerDetailPage').then((m) => ({ default: m.FarmerDetailPage })))
+const NewFarmerPage = lazy(() => import('@/features/farmers/pages/FarmerFormPage').then((m) => ({ default: m.NewFarmerPage })))
+const EditFarmerPage = lazy(() => import('@/features/farmers/pages/FarmerFormPage').then((m) => ({ default: m.EditFarmerPage })))
+const PendingRegistrationsPage = lazy(() => import('@/features/farmers/pages/PendingRegistrationsPage').then((m) => ({ default: m.PendingRegistrationsPage })))
+const DocumentQueuePage = lazy(() => import('@/features/farmers/pages/DocumentQueuePage').then((m) => ({ default: m.DocumentQueuePage })))
+const ImportFarmersPage = lazy(() => import('@/features/farmers/pages/ImportFarmersPage').then((m) => ({ default: m.ImportFarmersPage })))
+const LocationsPage = lazy(() => import('@/features/locations/pages/LocationsPage').then((m) => ({ default: m.LocationsPage })))
+const MyFarmerRecordPage = lazy(() => import('@/features/farmers/pages/MyFarmerRecordPage').then((m) => ({ default: m.MyFarmerRecordPage })))
+const RegisterPage = lazy(() => import('@/features/registration/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })))
+const RegistrationStatusPage = lazy(() => import('@/features/registration/pages/RegistrationStatusPage').then((m) => ({ default: m.RegistrationStatusPage })))
+const UsersPage = lazy(() => import('@/features/users/pages/UsersPage').then((m) => ({ default: m.UsersPage })))
+
+export const routes = [
+  {
+    element: <Outlet />,
+    errorElement: <RouteErrorBoundary />,
+    children: [
+      { path: '/', element: <HomeRedirect /> },
+
+      // Public
+      {
+        path: '/login',
+        element: (
+          <GuestOnly>
+            <LoginPage portal="staff" />
+          </GuestOnly>
+        ),
+      },
+      {
+        path: '/admin/login',
+        element: (
+          <GuestOnly>
+            <LoginPage portal="admin" />
+          </GuestOnly>
+        ),
+      },
+      {
+        path: '/farmer/login',
+        element: (
+          <GuestOnly>
+            <LoginPage portal="farmer" />
+          </GuestOnly>
+        ),
+      },
+      {
+        path: '/forgot-password',
+        element: (
+          <GuestOnly>
+            <ForgotPasswordPage />
+          </GuestOnly>
+        ),
+      },
+      {
+        path: '/reset-password',
+        element: (
+          <GuestOnly>
+            <ResetPasswordPage />
+          </GuestOnly>
+        ),
+      },
+      { path: '/unauthorized', element: <UnauthorizedPage /> },
+
+      // Public grower registration (works signed in or not; it never uses the session)
+      {
+        path: '/register',
+        element: (
+          <Suspense fallback={<FullPageSpinner />}>
+            <RegisterPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/register/status',
+        element: (
+          <Suspense fallback={<FullPageSpinner />}>
+            <RegistrationStatusPage />
+          </Suspense>
+        ),
+      },
+
+      // Signed in, but allowed while a password change is pending
+      {
+        path: '/change-password',
+        element: (
+          <RequireAuth>
+            <ChangePasswordPage />
+          </RequireAuth>
+        ),
+      },
+
+      // Staff (Administration + Staff portals)
+      {
+        element: <RequireAuth loginPortal="STAFF" />,
+        children: [
+          {
+            element: <RequirePortal portals={['ADMIN', 'STAFF']} />,
+            children: [
+              {
+                element: <StaffShell />,
+                children: [
+                  {
+                    path: '/admin',
+                    element: (
+                      <RequirePortal portals={['ADMIN']}>
+                        <AdminDashboard />
+                      </RequirePortal>
+                    ),
+                  },
+                  {
+                    path: '/staff',
+                    element: (
+                      <RequirePortal portals={['STAFF']}>
+                        <StaffDashboard />
+                      </RequirePortal>
+                    ),
+                  },
+                  {
+                    path: '/admin/users',
+                    element: (
+                      <RequirePermission permission={PERMISSIONS.USERS_VIEW}>
+                        <UsersPage />
+                      </RequirePermission>
+                    ),
+                  },
+                  {
+                    path: '/admin/roles',
+                    element: (
+                      <RequirePermission permission={PERMISSIONS.ROLES_VIEW}>
+                        <RolesPage />
+                      </RequirePermission>
+                    ),
+                  },
+                  {
+                    path: '/admin/audit-logs',
+                    element: (
+                      <RequirePermission permission={PERMISSIONS.AUDIT_VIEW}>
+                        <AuditLogPage />
+                      </RequirePermission>
+                    ),
+                  },
+                  {
+                    path: '/farmers',
+                    element: <RequirePermission permission={PERMISSIONS.FARMERS_VIEW} />,
+                    children: [
+                      { index: true, element: <FarmersOverviewPage /> },
+                      { path: 'list', element: <FarmerListPage /> },
+                      {
+                        path: 'new',
+                        element: (
+                          <RequirePermission permission={PERMISSIONS.FARMERS_CREATE}>
+                            <NewFarmerPage />
+                          </RequirePermission>
+                        ),
+                      },
+                      {
+                        path: 'pending',
+                        element: (
+                          <RequirePermission permission={[PERMISSIONS.FARMERS_VERIFY, PERMISSIONS.FARMERS_APPROVE]}>
+                            <PendingRegistrationsPage />
+                          </RequirePermission>
+                        ),
+                      },
+                      {
+                        path: 'documents',
+                        element: (
+                          <RequirePermission permission={PERMISSIONS.FARMERS_VERIFY}>
+                            <DocumentQueuePage />
+                          </RequirePermission>
+                        ),
+                      },
+                      {
+                        path: 'import',
+                        element: (
+                          <RequirePermission permission={PERMISSIONS.FARMERS_IMPORT}>
+                            <ImportFarmersPage />
+                          </RequirePermission>
+                        ),
+                      },
+                      {
+                        path: 'locations',
+                        element: (
+                          <RequirePermission permission={PERMISSIONS.LOCATIONS_MANAGE}>
+                            <LocationsPage />
+                          </RequirePermission>
+                        ),
+                      },
+                      { path: ':id', element: <FarmerDetailPage /> },
+                      {
+                        path: ':id/edit',
+                        element: (
+                          <RequirePermission permission={PERMISSIONS.FARMERS_UPDATE}>
+                            <EditFarmerPage />
+                          </RequirePermission>
+                        ),
+                      },
+                    ],
+                  },
+                  { path: '/profile', element: <ProfilePage /> },
+                  { path: '/notifications', element: <NotificationsPage /> },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+
+      // Farmer portal
+      {
+        element: <RequireAuth loginPortal="FARMER" />,
+        children: [
+          {
+            element: <RequirePortal portals={['FARMER']} />,
+            children: [
+              {
+                element: <FarmerShell />,
+                children: [
+                  { path: '/farmer', element: <FarmerDashboard /> },
+                  { path: '/farmer/record', element: <MyFarmerRecordPage /> },
+                  { path: '/farmer/profile', element: <ProfilePage /> },
+                  { path: '/farmer/notifications', element: <NotificationsPage /> },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]
+
+export function createAppRouter() {
+  return createBrowserRouter(routes)
+}
