@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { http, refreshSession, setSessionHandlers, tokenStore, type SessionPayload } from '@/lib/api'
+import { ApiError, http, refreshSession, setSessionHandlers, tokenStore, type SessionPayload } from '@/lib/api'
 import { readCookie } from '@/lib/cookies'
+import { cachedFarmerUser, clearFarmerCache, startFarmerCache } from '@/lib/offlineCache'
 import { authApi } from './api'
 import type { LoginPortal, Me, Session } from './types'
 
@@ -18,6 +19,11 @@ interface AuthContextValue {
   setUser: (user: Me) => void
   logout: () => Promise<void>
   hasPermission: (code: string) => boolean
+  /**
+   * The farmer opened the portal without a connection: their last-seen data is shown read-only
+   * and the session is renewed as soon as the connection is back.
+   */
+  offline: boolean
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -29,11 +35,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>(() => (readCookie('sc_csrf') ? 'loading' : 'anonymous'))
   const [user, setUserState] = useState<Me | null>(null)
   const [endedReason, setEndedReason] = useState<'expired' | 'signed_out' | null>(null)
+  const [offline, setOffline] = useState(false)
   const channelRef = useRef<BroadcastChannel | null>(null)
+  const stopCacheRef = useRef<(() => void) | null>(null)
 
   const clearLocal = useCallback(
     (reason: 'expired' | 'signed_out' | null) => {
       tokenStore.set(null)
+      // Stop and wipe the farmer's offline copy before the in-memory cache is cleared.
+      stopCacheRef.current?.()
+      stopCacheRef.current = null
+      clearFarmerCache()
+      setOffline(false)
       setUserState(null)
       setStatus('anonymous')
       setEndedReason(reason)
@@ -47,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserState(session.user as Me)
     setStatus('authenticated')
     setEndedReason(null)
+    setOffline(false)
   }, [])
 
   // Wire the HTTP client's session events to React state.
@@ -65,11 +79,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!readCookie('sc_csrf')) return
     refreshSession()
       .then((session) => !cancelled && applySession(session))
-      .catch(() => !cancelled && setStatus('anonymous'))
+      .catch((error: unknown) => {
+        if (cancelled) return
+        // No connection (not a refused session): a farmer can still read what was last loaded.
+        const cached = ApiError.from(error).status === 0 ? cachedFarmerUser<Me>() : null
+        if (cached && cached.role.portal === 'FARMER') {
+          setUserState(cached)
+          setStatus('authenticated')
+          setOffline(true)
+        } else {
+          setStatus('anonymous')
+        }
+      })
     return () => {
       cancelled = true
     }
   }, [applySession])
+
+  // Back online after an offline start: renew the session, or sign out if it is no longer valid.
+  useEffect(() => {
+    if (!offline) return
+    const retry = () => {
+      refreshSession()
+        .then(applySession)
+        .catch((error: unknown) => {
+          if (ApiError.from(error).status !== 0) clearLocal('expired')
+        })
+    }
+    window.addEventListener('online', retry)
+    if (navigator.onLine) retry()
+    return () => window.removeEventListener('online', retry)
+  }, [offline, applySession, clearLocal])
+
+  // Farmers keep an offline copy of their own data; staff screens never do. Keyed to the farmer,
+  // not the user object, which is replaced at every token refresh.
+  const farmerId = user && user.role.portal === 'FARMER' ? user.id : null
+  const userRef = useRef(user)
+  useEffect(() => {
+    userRef.current = user
+  }, [user])
+  useEffect(() => {
+    if (farmerId === null || !userRef.current) return
+    const stop = startFarmerCache(queryClient, userRef.current)
+    stopCacheRef.current = stop
+    return () => {
+      stop()
+      if (stopCacheRef.current === stop) stopCacheRef.current = null
+    }
+  }, [farmerId, queryClient])
 
   // Keep tabs in sync: signing out in one tab signs out the others.
   useEffect(() => {
@@ -114,8 +171,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const hasPermission = useCallback((code: string) => !!user && (user.role.code === 'SUPER_ADMIN' || user.permissions.includes(code)), [user])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, endedReason, login, loginWithOtp, applySession, setUser: setUserState, logout, hasPermission }),
-    [status, user, endedReason, login, loginWithOtp, applySession, logout, hasPermission],
+    () => ({ status, user, endedReason, login, loginWithOtp, applySession, setUser: setUserState, logout, hasPermission, offline }),
+    [status, user, endedReason, login, loginWithOtp, applySession, logout, hasPermission, offline],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

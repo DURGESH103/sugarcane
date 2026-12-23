@@ -1,5 +1,8 @@
+import uuid
+
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
 
@@ -61,6 +64,15 @@ class RolePermission(models.Model):
         return f"{self.role_id}:{self.permission_id}"
 
 
+def photo_storage():
+    """Profile photos are personal data: kept outside the public media folder (resolved per call for tests)."""
+    return FileSystemStorage(location=settings.PRIVATE_MEDIA_ROOT, base_url=None)
+
+
+def photo_path(instance: "User", filename: str) -> str:
+    return f"users/photos/{uuid.uuid4().hex}.jpg"
+
+
 class User(AbstractBaseUser, TimeStampedModel):
     """A person who signs in: factory staff or a farmer.
 
@@ -84,6 +96,8 @@ class User(AbstractBaseUser, TimeStampedModel):
     )
     created_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     deactivated_at = models.DateTimeField(null=True, blank=True)
+    photo = models.FileField(upload_to=photo_path, storage=photo_storage, max_length=255, blank=True)
+    photo_updated_at = models.DateTimeField(null=True, blank=True)
 
     objects = UserManager()
 

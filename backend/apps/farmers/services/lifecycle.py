@@ -16,9 +16,8 @@ from apps.accounts.tokens import revoke_all_refresh_tokens
 from apps.audit import services as audit
 from apps.audit.models import AuditAction
 from apps.core.exceptions import ServiceError
-from apps.notifications.models import NotificationCategory
-from apps.notifications.services import notify
-from apps.notifications.sms import send_sms
+from apps.notifications import events
+from apps.notifications.models import NotificationEvent
 
 from ..models import (
     OPEN_STATUSES,
@@ -46,7 +45,8 @@ PROFILE_FIELDS = (
     "village",
     "pincode",
 )
-SELF_EDITABLE_FIELDS = ("email", "address_line", "pincode")
+# Address, PIN code and other verified details change through a profile change request.
+SELF_EDITABLE_FIELDS = ("email",)
 
 
 def _invalid_status(farmer: Farmer, action: str) -> ServiceError:
@@ -72,11 +72,9 @@ def _lock(farmer: Farmer) -> Farmer:
     return Farmer.objects.select_for_update().get(pk=farmer.pk)
 
 
-def _sms(farmer: Farmer, message: str, purpose: str) -> None:
-    try:
-        send_sms(farmer.mobile, message, purpose=purpose)
-    except Exception:  # an SMS outage must not undo a decision that was already saved
-        logger.exception("Could not send %s SMS to farmer %s", purpose, farmer.pk)
+def _tell_farmer(farmer: Farmer, event: str, message: events.Message, link: str = "/farmer") -> None:
+    """In-app notice, SMS and email as configured for ``event``, after the decision is saved."""
+    events.emit(event, message, [events.farmer_recipient(farmer, link=link)])
 
 
 def _value_for_audit(value):
@@ -147,11 +145,24 @@ def create_farmer(
             )
             farmer = _approve(farmer, actor, remark, notify_farmer=source != RegistrationSource.IMPORT)
     if source == RegistrationSource.SELF:
-        _sms(
+        _tell_farmer(
             farmer,
-            f"SugarCane Connect: your registration {farmer.application_ref} has been received and will be reviewed. "
-            "You will get an SMS when it is approved.",
-            "REGISTRATION_RECEIVED",
+            NotificationEvent.REGISTRATION_SUBMITTED,
+            events.Message(
+                title="Registration received",
+                body=f"Your registration {farmer.application_ref} has been received and will be reviewed.",
+                sms=f"your registration {farmer.application_ref} has been received and will be reviewed. "
+                "You will get an SMS when it is approved.",
+                values=[farmer.application_ref],
+            ),
+        )
+        events.emit(
+            NotificationEvent.REGISTRATION_SUBMITTED,
+            events.Message(
+                title="New farmer registration",
+                body=f"{farmer.full_name} ({farmer.application_ref}) registered online and is waiting for review.",
+            ),
+            events.staff_with(Perm.FARMERS_VERIFY, link=f"/farmers/{farmer.pk}"),
         )
     return farmer
 
@@ -352,16 +363,18 @@ def _approve(farmer: Farmer, actor: User, remarks: str, *, notify_farmer: bool =
     )
     if notify_farmer:
         message = (
-            f"SugarCane Connect: your registration is approved. Your Farmer ID is {farmer.farmer_code}. "
+            f"your registration is approved. Your Farmer ID is {farmer.farmer_code}. "
             "Sign in to the farmer portal with your mobile number and an SMS code."
         )
-        transaction.on_commit(lambda: _sms(farmer, message, "REGISTRATION_APPROVED"))
-        notify(
-            user,
-            "Registration approved",
-            f"Welcome! Your Farmer ID is {farmer.farmer_code}.",
-            category=NotificationCategory.ACCOUNT,
-            link="/farmer",
+        _tell_farmer(
+            farmer,
+            NotificationEvent.REGISTRATION_APPROVED,
+            events.Message(
+                title="Registration approved",
+                body=f"Welcome! Your registration is approved and your Farmer ID is {farmer.farmer_code}.",
+                sms=message,
+                values=[farmer.farmer_code],
+            ),
         )
     return farmer
 
@@ -416,11 +429,18 @@ def reject(actor: User, farmer: Farmer, reason: str) -> Farmer:
         farmer, FarmerStatus.REJECTED, actor, reason, decided_by=actor, decided_at=timezone.now(), status_reason=reason
     )
     audit.record(AuditAction.FARMER_REJECTED, actor=actor, entity=farmer, changes={"reason": reason})
-    message = (
-        f"SugarCane Connect: registration {farmer.application_ref} was not approved. Reason: {reason[:120]}. "
-        "Please contact the factory office."
+    _tell_farmer(
+        farmer,
+        NotificationEvent.REGISTRATION_REJECTED,
+        events.Message(
+            title="Registration not approved",
+            body=f"Registration {farmer.application_ref} was not approved. Reason: {reason}",
+            sms=f"registration {farmer.application_ref} was not approved. Reason: {reason[:120]}. "
+            "Please contact the factory office.",
+            values=[farmer.application_ref, reason[:120]],
+        ),
+        link="",
     )
-    transaction.on_commit(lambda: _sms(farmer, message, "REGISTRATION_REJECTED"))
     return farmer
 
 

@@ -195,3 +195,26 @@ export interface OwnDelivery {
   accepted_weight_kg: Decimal | null
   status_reason: string
 }
+
+export interface OwnWeighment {
+  slip_number: string
+  weighbridge: string
+  gross_kg: Decimal
+  gross_at: string | null
+  tare_kg: Decimal
+  tare_at: string | null
+  net_kg: Decimal
+  confirmed_at: string | null
+  /** A weight was typed in by the operator because the scale reading was not available. */
+  manual: boolean
+  /** A weight was changed after weighing, through an approved correction. */
+  corrected: boolean
+}
+
+export interface OwnDeliveryDetail extends OwnDelivery {
+  vehicle_type: string
+  transporter_name: string
+  driver_name: string
+  accepted_at: string | null
+  weighment: OwnWeighment | null
+}

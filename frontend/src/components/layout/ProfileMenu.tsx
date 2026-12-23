@@ -1,7 +1,8 @@
 import { ChevronDown, KeyRound, LogOut, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
-import { Avatar, MenuItem, Popover } from '@/components/ui'
+import { MenuItem, Popover } from '@/components/ui'
 import { useAuth, useCurrentUser } from '@/features/auth/AuthProvider'
+import { UserAvatar } from '@/features/auth/components/UserAvatar'
 import { loginPathFor, profilePathFor } from '@/features/auth/portal'
 
 export function ProfileMenu() {
@@ -26,7 +27,7 @@ export function ProfileMenu() {
           className="flex items-center gap-2 rounded-lg p-1 pr-2 text-left transition-colors hover:bg-slate-100"
           aria-label={`Account menu for ${user.full_name}`}
         >
-          <Avatar name={user.full_name} size="sm" />
+          <UserAvatar name={user.full_name} version={user.photo_updated_at} size="sm" />
           <span className="hidden min-w-0 lg:block">
             <span className="block max-w-36 truncate text-sm font-medium text-slate-800">{user.full_name}</span>
             <span className="block max-w-36 truncate text-xs text-slate-500">{user.role.name}</span>

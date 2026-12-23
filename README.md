@@ -3,7 +3,13 @@
 Farmer, cane procurement and payment management for a sugar factory.
 React web app (staff, admin and farmer portals) with a Django REST API on MySQL.
 
-> **Status: Phase 5, farmer finance.** Cane rates with two-person approval, cane credits from accepted
+> **Status: Phase 6, farmer self-service portal.** A phone-first farmer portal (Home · Cane ·
+> Payments · Help · Me): one-call dashboard, delivery detail with the weighment slip, statement
+> download (PDF/CSV), complaints with replies, attachments and reopening, profile change requests
+> reviewed by staff, factory contact and help questions, and an offline copy of what was last seen.
+> Staff get a complaints inbox, change-request review and help-content admin.
+>
+> Phase 5: farmer finance. Cane rates with two-person approval, cane credits from accepted
 > weights, advances, deductions and adjustments, payments (prepare → approve → paid/failed, reversals),
 > an append-only farmer ledger, outstanding balances, bank file export, reconciliation, receipts, and
 > each farmer's own account in the portal. No real bank transfers are made.
@@ -302,6 +308,86 @@ that do not match exactly are reported, never forced.
 
 **Pricing workflow:** *Finance → Payment calculation* lists accepted deliveries as ready, posted, to
 revise (weight corrected or a rate approved later) or missing a rate. Posting adds the credit lines.
+
+## Farmer portal (Phase 6)
+
+**Signing in:** SMS code, or mobile number and a password set through *Forgot password* (no PIN).
+
+**What a farmer may change directly:** only their email. Name, relation and father's/husband's name,
+mobile, date of birth, gender, village, address, PIN code and bank account go through a **change
+request** (`PCR-YYYY-NNNNNN`), optionally with a supporting document. Staff with `farmers.update`
+approve or reject it under *Farmers → Change requests*; approval applies it through the normal farmer
+update (audited) and a new bank account must be verified again. One pending request per farmer.
+
+**Complaints** (`CMP-YYYY-NNNNNN`): fixed categories (Payment, Weighment, Delivery, Registration or
+profile, Land or crop, Other), optionally linked to one of the farmer's own deliveries or payments, up
+to 3 photos/PDFs per message. Statuses: Open → In progress → Resolved → Closed. Staff replies notify
+the farmer; resolving needs a reply and also sends an SMS. Internal notes and their attachments are
+never shown to the farmer. A farmer can close a complaint, or reopen a resolved one within
+`COMPLAINT_REOPEN_DAYS` (default 15) days. Permissions: `complaints.view`, `complaints.manage`,
+`portal.manage` (contact details and help questions).
+
+**Ownership:** every `/api/v1/farmer/me/...` endpoint is scoped to the signed-in farmer; another
+farmer's delivery, complaint, attachment or request id returns 404.
+
+**Offline:** production builds register a service worker that caches the app shell (never API
+responses). The farmer portal keeps the data it last loaded in `localStorage` for up to 7 days, tied to
+that farmer; it is removed at sign-out and when the session ends. Opening the portal without a signal
+shows that copy read-only with an offline banner; the session is renewed when the connection returns.
+
+## Reports, analytics and notifications (Phase 7)
+
+**Dashboard analytics:** the admin and staff dashboards show farmer counts, cane received (today,
+this month, financial year April–March, current season), the last 30 days by day, the top villages,
+the weighbridge today and farmer payments. Each block appears only with the matching view permission;
+every chart has a "Show as a table" view. "Cane received" always means the accepted net weight on the
+date its weighment was confirmed.
+
+**Report centre** (`/reports`): 13 reports. They are farmer registrations, farmers by village,
+farmer-wise supply, daily deliveries, monthly and annual procurement (the annual one by variety),
+weighbridge activity, farmer payments, pending payments (as of a date), the farmer ledger statement
+(with an opening balance), advances, deductions and season comparison. Filters: date range, farmer,
+State → District → Taluka → Village, season, variety, and delivery or payment status, depending on
+the report. Totals are computed in the database from the same rows the table shows. Each report has
+an Excel, CSV and PDF export (at most 50,000 rows; narrow the filters above that) and a print view
+(at most 1,000 rows). Exports carry the factory details, the filters used and who generated them, and
+every export is written to the audit trail. Money columns need `finance.view`, and exports need the
+module's export permission.
+
+**Factory details** (*Administration → Factory details*, `settings.manage`): name, address, phone,
+email, GSTIN and a JPEG/PNG logo, printed on reports and exports. Nothing is invented: empty fields are
+left out. If no name is saved, `FACTORY_NAME` from `.env` is used.
+
+**Notifications:** in-app notices are always sent. Under *Administration → Notification settings*
+(`settings.manage`), an admin chooses which events also send an SMS (farmers only) and an email (anyone
+with an address). The events are registration submitted, approved and rejected; delivery recorded and
+weighed; payment approved, paid and failed; complaint updated and resolved; and change request decided.
+SMS and email are sent by Celery tasks after the database change commits, with up to
+`NOTIFICATION_MAX_ATTEMPTS` (default 3) tries and growing delays. The *Message log* lists every SMS and
+email, and failed ones can be retried. Sign-in codes are sent straight away and never stored in the log.
+
+Configure the providers in `backend/.env` (see `.env.example`). Until they are set, SMS goes to the
+console and email to the console backend:
+
+- **SMS (MSG91):** `SMS_BACKEND=apps.notifications.sms.MSG91SMSBackend`, `MSG91_AUTH_KEY`,
+  `MSG91_SENDER_ID`, and `MSG91_TEMPLATES`, which needs one DLT-approved flow template id per purpose:
+  `LOGIN`, `PASSWORD_RESET`, `REGISTRATION` and each event name above (for example `PAYMENT_PAID`).
+  Template variables are sent as `var1`, `var2`, … A purpose without a template fails permanently and
+  shows in the message log.
+- **Email (SMTP):** `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST`,
+  `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`.
+- **Workers:** development runs tasks inline (`CELERY_TASK_ALWAYS_EAGER` defaults to true in dev, false elsewhere). In production run
+  `celery -A config worker -l info` with Redis. If the queue was down, messages stay queued. Send them
+  with `python manage.py send_notifications [--limit 200]`, for example from cron every few minutes.
+
+## Profile photos
+
+Every user, staff or farmer, can add, change or remove their own photo on *My profile*
+(`PUT`/`DELETE /api/v1/auth/me/photo/`). The photo must be a JPEG or PNG of at most 5 MB. The server
+checks the real file type, crops it to a 512 px square and saves it again as a JPEG, so camera and
+location (EXIF/GPS) data are removed. Photos are kept in private storage. A user can always fetch
+their own photo, and users with `users.view` can fetch anyone's (`/api/v1/users/{id}/photo/`). Every
+change is written to the audit trail.
 
 ## Security model (Phase 1)
 

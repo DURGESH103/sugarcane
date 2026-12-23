@@ -17,8 +17,8 @@ from apps.audit import services as audit
 from apps.audit.models import AuditAction
 from apps.core.exceptions import ServiceError
 from apps.farmers.services.numbering import next_in_sequence
-from apps.notifications.services import notify
-from apps.notifications.sms import send_sms
+from apps.notifications import events
+from apps.notifications.models import NotificationEvent
 from apps.procurement.models import CaneDelivery, DeliveryEventType, DeliveryStatus
 from apps.procurement.models import WeighmentStatus as DeliveryWeighment
 from apps.procurement.services.deliveries import check_farmer_can_supply, check_season_active, record_event
@@ -267,24 +267,24 @@ def confirm(actor, weighment: Weighment, remarks: str = "") -> Weighment:
         entity=weighment,
         changes={"delivery": delivery.delivery_number, "net_kg": str(weighment.net_kg)},
     )
-    transaction.on_commit(lambda: _tell_farmer(delivery.pk, weighment.pk))
+    _tell_farmer(weighment, delivery)
     return weighment
 
 
-def _tell_farmer(delivery_id: int, weighment_id: int) -> None:
-    """In-app notice and SMS to the farmer. A messaging failure never undoes the weighment."""
-    try:
-        weighment = Weighment.objects.select_related("farmer__user", "delivery").get(pk=weighment_id)
-        farmer = weighment.farmer
-        text = (
-            f"SugarCane Connect: delivery {weighment.delivery.delivery_number} weighed. "
-            f"Net {_quintals(weighment.net_kg)} qtl (slip {weighment.slip_number})."
-        )
-        if farmer.user_id:
-            notify(farmer.user, "Cane delivery weighed", text, link="/farmer/cane")
-        send_sms(farmer.mobile, text, purpose="WEIGHMENT")
-    except Exception:
-        logger.exception("Could not notify the farmer about delivery %s", delivery_id)
+def _tell_farmer(weighment: Weighment, delivery) -> None:
+    """In-app notice, SMS and email to the farmer, after the weighment is saved."""
+    net = _quintals(weighment.net_kg)
+    text = f"delivery {delivery.delivery_number} weighed. Net {net} qtl (slip {weighment.slip_number})."
+    events.emit(
+        NotificationEvent.DELIVERY_WEIGHED,
+        events.Message(
+            title="Cane delivery weighed",
+            body=text[0].upper() + text[1:],
+            sms=text,
+            values=[delivery.delivery_number, net, weighment.slip_number],
+        ),
+        [events.farmer_recipient(weighment.farmer, link=f"/farmer/cane/deliveries/{delivery.pk}")],
+    )
 
 
 @transaction.atomic

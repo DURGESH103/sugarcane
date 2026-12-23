@@ -21,6 +21,8 @@ export interface Me {
   must_change_password: boolean
   last_login: string | null
   password_changed_at: string | null
+  /** When the profile photo last changed; null when there is none. */
+  photo_updated_at: string | null
   created_at: string
 }
 
@@ -83,6 +85,10 @@ export const PERMISSIONS = {
   FINANCE_PAYMENTS_RECORD: 'finance.payments_record',
   FINANCE_RECONCILE: 'finance.reconcile',
   FINANCE_EXPORT: 'finance.export',
+  COMPLAINTS_VIEW: 'complaints.view',
+  COMPLAINTS_MANAGE: 'complaints.manage',
+  PORTAL_MANAGE: 'portal.manage',
+  SETTINGS_MANAGE: 'settings.manage',
 } as const
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

@@ -72,6 +72,23 @@ const LedgerPage = lazy(() => import('@/features/finance/pages/LedgerPage').then
 const OutstandingPage = lazy(() => import('@/features/finance/pages/OutstandingPage').then((m) => ({ default: m.OutstandingPage })))
 const ReconciliationPage = lazy(() => import('@/features/finance/pages/ReconciliationPage').then((m) => ({ default: m.ReconciliationPage })))
 const MyPaymentsPage = lazy(() => import('@/features/finance/pages/MyPaymentsPage').then((m) => ({ default: m.MyPaymentsPage })))
+const ChangeRequestsPage = lazy(() => import('@/features/farmers/pages/ChangeRequestsPage').then((m) => ({ default: m.ChangeRequestsPage })))
+const MyDeliveryPage = lazy(() => import('@/features/procurement/pages/MyDeliveryPage').then((m) => ({ default: m.MyDeliveryPage })))
+const FarmerMePage = lazy(() => import('@/features/profile/pages/FarmerMePage').then((m) => ({ default: m.FarmerMePage })))
+const HelpPage = lazy(() => import('@/features/support/pages/HelpPage').then((m) => ({ default: m.HelpPage })))
+const NewComplaintPage = lazy(() => import('@/features/support/pages/NewComplaintPage').then((m) => ({ default: m.NewComplaintPage })))
+const MyComplaintPage = lazy(() => import('@/features/support/pages/MyComplaintPage').then((m) => ({ default: m.MyComplaintPage })))
+const ComplaintsInboxPage = lazy(() => import('@/features/support/pages/ComplaintsInboxPage').then((m) => ({ default: m.ComplaintsInboxPage })))
+const ComplaintDetailPage = lazy(() => import('@/features/support/pages/ComplaintDetailPage').then((m) => ({ default: m.ComplaintDetailPage })))
+const PortalContentPage = lazy(() => import('@/features/support/pages/PortalContentPage').then((m) => ({ default: m.PortalContentPage })))
+const ReportsPage = lazy(() => import('@/features/reports/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+const ReportPage = lazy(() => import('@/features/reports/pages/ReportPage').then((m) => ({ default: m.ReportPage })))
+const ReportPrintPage = lazy(() => import('@/features/reports/pages/ReportPrintPage').then((m) => ({ default: m.ReportPrintPage })))
+const FactoryProfilePage = lazy(() => import('@/features/reports/pages/FactoryProfilePage').then((m) => ({ default: m.FactoryProfilePage })))
+const NotificationSettingsPage = lazy(() =>
+  import('@/features/notifications/pages/NotificationSettingsPage').then((m) => ({ default: m.NotificationSettingsPage })),
+)
+const MessageLogPage = lazy(() => import('@/features/notifications/pages/MessageLogPage').then((m) => ({ default: m.MessageLogPage })))
 const UsersPage = lazy(() => import('@/features/users/pages/UsersPage').then((m) => ({ default: m.UsersPage })))
 
 export const routes = [
@@ -240,6 +257,7 @@ export const routes = [
                           </RequirePermission>
                         ),
                       },
+                      { path: 'change-requests', element: <ChangeRequestsPage /> },
                       {
                         path: 'locations',
                         element: (
@@ -353,6 +371,32 @@ export const routes = [
                       { path: 'reconciliation', element: <ReconciliationPage /> },
                     ],
                   },
+                  {
+                    path: '/support',
+                    element: <RequirePermission permission={PERMISSIONS.COMPLAINTS_VIEW} />,
+                    children: [
+                      { index: true, element: <ComplaintsInboxPage /> },
+                      { path: 'content', element: <PortalContentPage /> },
+                      { path: ':id', element: <ComplaintDetailPage /> },
+                    ],
+                  },
+                  {
+                    path: '/reports',
+                    children: [
+                      { index: true, element: <ReportsPage /> },
+                      { path: ':key', element: <ReportPage /> },
+                      { path: ':key/print', element: <ReportPrintPage /> },
+                    ],
+                  },
+                  { path: '/admin/settings/factory', element: <FactoryProfilePage /> },
+                  {
+                    path: '/admin/settings/notifications',
+                    element: <RequirePermission permission={PERMISSIONS.SETTINGS_MANAGE} />,
+                    children: [
+                      { index: true, element: <NotificationSettingsPage /> },
+                      { path: 'log', element: <MessageLogPage /> },
+                    ],
+                  },
                   { path: '/profile', element: <ProfilePage /> },
                   { path: '/notifications', element: <NotificationsPage /> },
                 ],
@@ -375,6 +419,11 @@ export const routes = [
                   { path: '/farmer', element: <FarmerDashboard /> },
                   { path: '/farmer/record', element: <MyFarmerRecordPage /> },
                   { path: '/farmer/cane', element: <MyCanePage /> },
+                  { path: '/farmer/cane/deliveries/:id', element: <MyDeliveryPage /> },
+                  { path: '/farmer/help', element: <HelpPage /> },
+                  { path: '/farmer/help/new', element: <NewComplaintPage /> },
+                  { path: '/farmer/help/complaints/:id', element: <MyComplaintPage /> },
+                  { path: '/farmer/me', element: <FarmerMePage /> },
                   { path: '/farmer/payments', element: <MyPaymentsPage /> },
                   { path: '/farmer/payments/:id/receipt', element: <OwnReceiptPage /> },
                   { path: '/farmer/profile', element: <ProfilePage /> },

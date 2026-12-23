@@ -30,9 +30,18 @@ from apps.core.exceptions import ServiceError
 from apps.core.filters import LocalDateFilter
 
 from . import serializers as s
-from .models import DocumentStatus, DocumentType, Farmer, FarmerDocument, FarmerStatus, RegistrationSource
+from .models import (
+    ChangeRequestStatus,
+    DocumentStatus,
+    DocumentType,
+    Farmer,
+    FarmerDocument,
+    FarmerStatus,
+    ProfileChangeRequest,
+    RegistrationSource,
+)
 from .services import bank as bank_service
-from .services import documents, lifecycle, registration, transfer
+from .services import change_requests, documents, lifecycle, registration, transfer
 from .services.duplicates import refresh_possible_duplicates
 from .throttles import RegistrationThrottle
 
@@ -559,6 +568,103 @@ class OwnDocumentFileView(APIView):
         # Scoped to the signed-in farmer: another farmer's document id simply does not exist here.
         doc = get_object_or_404(FarmerDocument, pk=doc_id, farmer__user=request.user)
         return _file_response(doc, request.query_params.get("download") == "true")
+
+
+def _split_change(validated: dict) -> tuple[dict, dict | None, str]:
+    reason = validated.pop("reason")
+    bank_keys = ("account_holder_name", "account_number", "ifsc", "bank_name", "branch_name")
+    bank = {k: validated.pop(k) for k in bank_keys if k in validated}
+    return validated, (bank if bank.get("account_number") else None), reason
+
+
+class OwnChangeRequestsView(APIView):
+    permission_classes = [IsFarmer]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    @extend_schema(
+        tags=TAG_PORTAL, summary="My profile change requests", responses=s.OwnChangeRequestSerializer(many=True)
+    )
+    def get(self, request):
+        farmer = _own_farmer(request)
+        return Response(s.OwnChangeRequestSerializer(farmer.change_requests.select_related("document"), many=True).data)
+
+    @extend_schema(
+        tags=TAG_PORTAL,
+        summary="Ask for verified details to be changed (optional supporting document as 'document')",
+        request={"multipart/form-data": s.ChangeRequestInputSerializer},
+        responses={201: s.OwnChangeRequestSerializer},
+    )
+    def post(self, request):
+        farmer = _own_farmer(request)
+        data = s.ChangeRequestInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        personal, bank, reason = _split_change(dict(data.validated_data))
+        created = change_requests.create(request.user, farmer, personal, bank, reason, request.FILES.get("document"))
+        return Response(s.OwnChangeRequestSerializer(created).data, status=status.HTTP_201_CREATED)
+
+
+class OwnChangeRequestCancelView(APIView):
+    permission_classes = [IsFarmer]
+
+    @extend_schema(
+        tags=TAG_PORTAL,
+        summary="Withdraw my pending change request",
+        request=None,
+        responses=s.OwnChangeRequestSerializer,
+    )
+    def post(self, request, request_id: int):
+        item = get_object_or_404(ProfileChangeRequest, pk=request_id, farmer__user=request.user)
+        return Response(s.OwnChangeRequestSerializer(change_requests.cancel(request.user, item)).data)
+
+
+@extend_schema_view(
+    list=extend_schema(
+        tags=TAG,
+        summary="Profile change requests from farmers",
+        parameters=[OpenApiParameter("status", str, enum=ChangeRequestStatus.values)],
+    )
+)
+class ChangeRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    serializer_class = s.ChangeRequestSerializer
+    search_fields = ["number", "farmer__full_name", "farmer__farmer_code", "farmer__mobile"]
+    ordering = ["-created_at"]
+
+    def get_permissions(self):
+        code = Perm.FARMERS_UPDATE if self.action in ("approve", "reject") else Perm.FARMERS_VIEW
+        return [IsStaffUser(), HasPermission.require(code)()]
+
+    def get_queryset(self):
+        qs = ProfileChangeRequest.objects.select_related("farmer", "decided_by", "document")
+        value = self.request.query_params.get("status")
+        if self.action == "list" and value in ChangeRequestStatus.values:
+            qs = qs.filter(status=value)
+        farmer = self.request.query_params.get("farmer")
+        if self.action == "list" and farmer and farmer.isdigit():
+            qs = qs.filter(farmer_id=int(farmer))
+        return qs
+
+    @extend_schema(
+        tags=TAG,
+        summary="Approve and apply a change request",
+        request=s.RemarksSerializer,
+        responses=s.ChangeRequestSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        data = s.RemarksSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        item = change_requests.approve(request.user, self.get_object(), data.validated_data["remarks"])
+        return Response(s.ChangeRequestSerializer(self.get_queryset().get(pk=item.pk)).data)
+
+    @extend_schema(
+        tags=TAG, summary="Reject a change request", request=s.ReasonSerializer, responses=s.ChangeRequestSerializer
+    )
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        data = s.ReasonSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        item = change_requests.reject(request.user, self.get_object(), data.validated_data["reason"])
+        return Response(s.ChangeRequestSerializer(self.get_queryset().get(pk=item.pk)).data)
 
 
 # --------------------------------------------------------------------------- self-registration

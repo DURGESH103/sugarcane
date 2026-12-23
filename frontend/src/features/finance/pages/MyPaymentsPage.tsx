@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import { useOwnLedger, useOwnStatement } from '../api'
 import { signedRupees, formatRupees } from '../money'
+import { StatementDownload } from '../components/StatementDownload'
 import { StatementCard } from './LedgerPage'
 
 /** The farmer's cane payment account: what is due, what was taken off, what was paid. */
@@ -24,6 +25,7 @@ export function MyPaymentsPage() {
       ) : (
         statement.data && <StatementCard s={statement.data} farmerView />
       )}
+      <StatementDownload />
       <Card>
         <CardHeader title="Account entries" description="Newest first." />
         {ledger.isLoading ? (
@@ -41,9 +43,17 @@ export function MyPaymentsPage() {
                   <p className="text-xs text-slate-600">{l.description}</p>
                   <p className="text-xs text-slate-500">{formatDate(l.entry_date)}</p>
                   {l.entry_type === 'PAYMENT' && l.payment && (
-                    <Link to={`/farmer/payments/${l.payment}/receipt`} className="text-xs font-medium text-brand-700 hover:underline">
-                      Receipt {l.payment_number}
-                    </Link>
+                    <span className="flex flex-wrap gap-x-3">
+                      <Link to={`/farmer/payments/${l.payment}/receipt`} className="text-xs font-medium text-brand-700 hover:underline">
+                        Receipt {l.payment_number}
+                      </Link>
+                      <Link
+                        to={`/farmer/help/new?category=PAYMENT&payment=${l.payment}&ref=${encodeURIComponent(l.payment_number ?? '')}`}
+                        className="text-xs font-medium text-slate-600 hover:underline"
+                      >
+                        Report a problem<span className="sr-only"> with payment {l.payment_number}</span>
+                      </Link>
+                    </span>
                   )}
                 </div>
                 <div className="shrink-0 text-right">

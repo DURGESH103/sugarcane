@@ -99,6 +99,20 @@ class AuditAction(models.TextChoices):
     PAYMENT_RECEIPT_PRINTED = "PAYMENT_RECEIPT_PRINTED", "Payment receipt printed"
     BANK_FILE_EXPORTED = "BANK_FILE_EXPORTED", "Bank payment file exported"
     FINANCE_EXPORTED = "FINANCE_EXPORTED", "Finance report exported"
+    # Phase 6: farmer self-service
+    CHANGE_REQUESTED = "CHANGE_REQUESTED", "Profile change requested"
+    CHANGE_APPROVED = "CHANGE_APPROVED", "Profile change approved"
+    CHANGE_REJECTED = "CHANGE_REJECTED", "Profile change rejected"
+    CHANGE_CANCELLED = "CHANGE_CANCELLED", "Profile change request cancelled"
+    COMPLAINT_CREATED = "COMPLAINT_CREATED", "Complaint raised"
+    COMPLAINT_UPDATED = "COMPLAINT_UPDATED", "Complaint updated"
+    PORTAL_CONTENT_SAVED = "PORTAL_CONTENT_SAVED", "Farmer portal help content changed"
+    STATEMENT_DOWNLOADED = "STATEMENT_DOWNLOADED", "Farmer statement downloaded"
+    # Phase 7: reports, analytics and notifications
+    REPORT_EXPORTED = "REPORT_EXPORTED", "Report exported"
+    FACTORY_PROFILE_SAVED = "FACTORY_PROFILE_SAVED", "Factory details for reports changed"
+    NOTIFICATION_SETTINGS_SAVED = "NOTIFICATION_SETTINGS_SAVED", "Notification channels changed"
+    NOTIFICATION_RETRIED = "NOTIFICATION_RETRIED", "Failed message sent again"
 
 
 class AuditLog(models.Model):

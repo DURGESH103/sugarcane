@@ -17,6 +17,8 @@ from apps.farmers.models import Farmer, FarmerStatus
 from apps.farmers.services.numbering import next_in_sequence
 from apps.land.models import CaneVariety, CropRegistration
 from apps.land.services.crops import mark_harvesting_on_arrival
+from apps.notifications import events
+from apps.notifications.models import NotificationEvent
 from apps.seasons.models import Season, SeasonStatus
 
 from ..models import (
@@ -273,6 +275,19 @@ def _create(actor, data: dict, client_request_id) -> CaneDelivery:
     )
     if data.get("record_arrival"):
         delivery = _arrive(actor, delivery, data.get("arrived_at"), "")
+    text = f"cane delivery {delivery.delivery_number} of {delivery.delivery_date:%d-%m-%Y} is recorded" + (
+        f" for vehicle {vehicle.registration_number}." if vehicle else "."
+    )
+    events.emit(
+        NotificationEvent.DELIVERY_RECORDED,
+        events.Message(
+            title="Cane delivery recorded",
+            body=text[0].upper() + text[1:],
+            sms=text,
+            values=[delivery.delivery_number, f"{delivery.delivery_date:%d-%m-%Y}"],
+        ),
+        [events.farmer_recipient(farmer, link=f"/farmer/cane/deliveries/{delivery.pk}")],
+    )
     return delivery
 
 

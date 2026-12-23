@@ -16,10 +16,13 @@ export function PersonalFields<T extends FieldValues & PersonalValues>({
   form,
   idPrefix = 'farmer',
   size = 'md',
+  withEmail = true,
 }: {
   form: UseFormReturn<T>
   idPrefix?: string
   size?: Size
+  /** Leave the email out where it is edited separately (the farmer's change request). */
+  withEmail?: boolean
 }) {
   const { register } = form
   const { p, errors } = useNames<T, PersonalValues>(form)
@@ -78,17 +81,19 @@ export function PersonalFields<T extends FieldValues & PersonalValues>({
           </Select>
         </FormField>
       </div>
-      <FormField id={id('email')} label="Email" error={errors.email?.message}>
-        <Input
-          id={id('email')}
-          type="email"
-          autoComplete="email"
-          inputSize={size}
-          invalid={!!errors.email}
-          aria-describedby={describedBy(id('email'), !!errors.email)}
-          {...register(p('email'))}
-        />
-      </FormField>
+      {withEmail && (
+        <FormField id={id('email')} label="Email" error={errors.email?.message}>
+          <Input
+            id={id('email')}
+            type="email"
+            autoComplete="email"
+            inputSize={size}
+            invalid={!!errors.email}
+            aria-describedby={describedBy(id('email'), !!errors.email)}
+            {...register(p('email'))}
+          />
+        </FormField>
+      )}
     </div>
   )
 }

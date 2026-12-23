@@ -170,6 +170,8 @@ def test_user_detail_includes_effective_permissions(auth_client, make_user):
     data = admin.get(f"{URL}{manager.pk}/").json()["data"]
     assert data["permissions"] == [
         "audit.view",
+        "complaints.manage",
+        "complaints.view",
         "deliveries.cancel",
         "deliveries.export",
         "deliveries.view",
@@ -183,8 +185,10 @@ def test_user_detail_includes_effective_permissions(auth_client, make_user):
         "finance.view",
         "land.view",
         "locations.manage",
+        "portal.manage",
         "roles.view",
         "seasons.manage",
+        "settings.manage",
         "users.view",
         "varieties.manage",
         "vehicles.manage",

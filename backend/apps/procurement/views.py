@@ -518,3 +518,25 @@ class OwnDeliveriesView(APIView, StandardPagination):
             qs = qs.filter(season_id=int(season))
         page = self.paginate_queryset(qs, request, view=self)
         return self.get_paginated_response(s.OwnDeliverySerializer(page, many=True).data)
+
+
+class OwnDeliveryDetailView(APIView):
+    permission_classes = [IsFarmer]
+
+    @extend_schema(
+        tags=TAG_PORTAL,
+        summary="One of my deliveries, with its weighment slip",
+        responses=s.OwnDeliveryDetailSerializer,
+    )
+    def get(self, request, delivery_id: int):
+        from django.shortcuts import get_object_or_404
+
+        # Scoped to the signed-in farmer: another farmer's delivery id simply does not exist here.
+        delivery = get_object_or_404(
+            CaneDelivery.objects.select_related("season", "variety", "vehicle", "transporter", "crop").exclude(
+                status=DeliveryStatus.CANCELLED
+            ),
+            pk=delivery_id,
+            farmer__user=request.user,
+        )
+        return Response(s.OwnDeliveryDetailSerializer(delivery).data)

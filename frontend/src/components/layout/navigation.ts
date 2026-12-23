@@ -1,6 +1,9 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   BarChart3,
+  Building2,
+  FileBarChart2,
+  MessageSquareText,
   BadgeIndianRupee,
   Calculator,
   FileCheck2,
@@ -14,6 +17,9 @@ import {
   CalendarRange,
   ClipboardCheck,
   ClipboardList,
+  FilePenLine,
+  Inbox,
+  LifeBuoy,
   FileSearch,
   FileUp,
   Gauge,
@@ -78,6 +84,7 @@ export const STAFF_NAV: NavSection[] = [
         permission: [PERMISSIONS.FARMERS_VERIFY, PERMISSIONS.FARMERS_APPROVE],
       },
       { label: 'Document verification', to: '/farmers/documents', icon: FileSearch, permission: PERMISSIONS.FARMERS_VERIFY },
+      { label: 'Change requests', to: '/farmers/change-requests', icon: FilePenLine, permission: PERMISSIONS.FARMERS_VIEW },
       { label: 'Import farmers', to: '/farmers/import', icon: FileUp, permission: PERMISSIONS.FARMERS_IMPORT },
       { label: 'Villages and talukas', to: '/farmers/locations', icon: MapPin, permission: PERMISSIONS.LOCATIONS_MANAGE },
     ],
@@ -129,12 +136,32 @@ export const STAFF_NAV: NavSection[] = [
     ],
   },
   {
+    title: 'Reports',
+    items: [
+      {
+        label: 'Report centre',
+        to: '/reports',
+        icon: FileBarChart2,
+        permission: [PERMISSIONS.FARMERS_VIEW, PERMISSIONS.DELIVERIES_VIEW, PERMISSIONS.WEIGHBRIDGE_VIEW, PERMISSIONS.FINANCE_VIEW],
+      },
+    ],
+  },
+  {
+    title: 'Farmer support',
+    items: [
+      { label: 'Complaints', to: '/support', icon: Inbox, permission: PERMISSIONS.COMPLAINTS_VIEW, end: true },
+      { label: 'Help content', to: '/support/content', icon: LifeBuoy, permission: PERMISSIONS.COMPLAINTS_VIEW },
+    ],
+  },
+  {
     title: 'Administration',
     items: [
       { label: 'Users', to: '/admin/users', icon: Users, permission: PERMISSIONS.USERS_VIEW },
       { label: 'Roles & permissions', to: '/admin/roles', icon: ShieldCheck, permission: PERMISSIONS.ROLES_VIEW },
       { label: 'Seasons', to: '/admin/seasons', icon: CalendarRange, permission: PERMISSIONS.SEASONS_MANAGE },
       { label: 'Audit trail', to: '/admin/audit-logs', icon: ScrollText, permission: PERMISSIONS.AUDIT_VIEW },
+      { label: 'Factory details', to: '/admin/settings/factory', icon: Building2, permission: PERMISSIONS.SETTINGS_MANAGE },
+      { label: 'Notification settings', to: '/admin/settings/notifications', icon: MessageSquareText, permission: PERMISSIONS.SETTINGS_MANAGE },
     ],
   },
   {

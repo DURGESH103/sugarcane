@@ -15,6 +15,7 @@ function user(code: RoleCode, portal: Me['role']['portal'], permissions: string[
     must_change_password: false,
     last_login: null,
     password_changed_at: null,
+    photo_updated_at: null,
     created_at: '',
   }
 }
@@ -32,6 +33,7 @@ describe('role-based navigation', () => {
       'Farmer list:/farmers/list',
       'Pending registrations:/farmers/pending',
       'Document verification:/farmers/documents',
+      'Change requests:/farmers/change-requests',
       'Import farmers:/farmers/import',
       'Villages and talukas:/farmers/locations',
       'Land overview:/land',
@@ -60,10 +62,15 @@ describe('role-based navigation', () => {
       'Outstanding:/finance/outstanding',
       'Farmer ledger:/finance/ledger',
       'Reconciliation:/finance/reconciliation',
+      'Report centre:/reports',
+      'Complaints:/support',
+      'Help content:/support/content',
       'Users:/admin/users',
       'Roles & permissions:/admin/roles',
       'Seasons:/admin/seasons',
       'Audit trail:/admin/audit-logs',
+      'Factory details:/admin/settings/factory',
+      'Notification settings:/admin/settings/notifications',
       'Notifications:/notifications',
       'My profile:/profile',
     ])
@@ -91,7 +98,9 @@ describe('role-based navigation', () => {
       'Farmer list:/farmers/list',
       'Pending registrations:/farmers/pending',
       'Document verification:/farmers/documents',
+      'Change requests:/farmers/change-requests',
       'Import farmers:/farmers/import',
+      'Report centre:/reports',
       'Notifications:/notifications',
       'My profile:/profile',
     ])
@@ -116,5 +125,26 @@ describe('role-based navigation', () => {
 
   it('an individual override reveals the matching page', () => {
     expect(labels(user('ACCOUNTANT', 'STAFF', ['audit.view']))).toContain('Audit trail:/admin/audit-logs')
+  })
+
+  it('complaint handlers get the support inbox; others do not', () => {
+    expect(labels(user('ACCOUNTANT', 'STAFF', ['complaints.view']))).toEqual([
+      'Dashboard:/staff',
+      'Complaints:/support',
+      'Help content:/support/content',
+      'Notifications:/notifications',
+      'My profile:/profile',
+    ])
+    expect(labels(user('ACCOUNTANT', 'STAFF', ['finance.view']))).not.toContain('Complaints:/support')
+  })
+
+  it('reports and settings follow their permissions', () => {
+    const operator = labels(user('WEIGHBRIDGE_OPERATOR', 'STAFF', ['weighbridge.view']))
+    expect(operator).toContain('Report centre:/reports')
+    expect(operator).not.toContain('Notification settings:/admin/settings/notifications')
+    const manager = labels(user('FACTORY_MANAGER', 'ADMIN', ['settings.manage']))
+    expect(manager).toContain('Factory details:/admin/settings/factory')
+    expect(manager).toContain('Notification settings:/admin/settings/notifications')
+    expect(manager).not.toContain('Report centre:/reports')
   })
 })

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { KeyRound, Lock, MoreVertical, Pencil, Plus, ShieldCheck, UserCheck, UserX, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import {
-  Avatar,
   Badge,
   Button,
   Card,
@@ -18,6 +17,7 @@ import {
   useToast,
   type Column,
 } from '@/components/ui'
+import { UserAvatar } from '@/features/auth/components/UserAvatar'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PERMISSIONS, type RoleCode } from '@/features/auth/types'
 import { ApiError } from '@/lib/api'
@@ -171,7 +171,7 @@ export function UsersPage() {
       header: 'User',
       cell: (u) => (
         <div className="flex items-center gap-3">
-          <Avatar name={u.full_name} size="sm" />
+          <UserAvatar name={u.full_name} version={u.photo_updated_at} owner={u.id} size="sm" />
           <div className="min-w-0">
             <p className="truncate font-medium text-slate-900">{u.full_name}</p>
             <p className="truncate text-xs text-slate-500">@{u.username}</p>
@@ -263,7 +263,7 @@ export function UsersPage() {
           }}
           mobileCard={(u) => (
             <div className="flex items-start gap-3">
-              <Avatar name={u.full_name} size="sm" />
+              <UserAvatar name={u.full_name} version={u.photo_updated_at} owner={u.id} size="sm" />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">

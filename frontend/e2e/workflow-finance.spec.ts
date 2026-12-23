@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { FARMER_MOBILE, PASSWORD, APPROVED_FARMER, createAcceptedDelivery, isoDate, signOut, staffLogin, uniqueVehicle } from './support'
 
@@ -91,4 +92,12 @@ test('rate approval, credit posting, partial payment by two people, receipt, and
   await expect(page.getByText(/Rates applied: All varieties ₹3,400.00\/t/)).toBeVisible()
   await page.getByRole('link', { name: `Receipt ${number}` }).click()
   await expect(page.getByRole('article', { name: 'Payment receipt' }).getByText(number)).toBeVisible()
+
+  // Approval and payment each sent the farmer an in-app notice (and the payment an SMS)
+  await page.goto('/farmer/notifications')
+  await expect(page.getByText('Payment approved').first()).toBeVisible()
+  await expect(page.getByText('Payment made').first()).toBeVisible()
+  await expect(page.getByText(new RegExp(`payment ${number} of Rs 10000.00 was paid`, 'i')).first()).toBeVisible()
+  const sms = readFileSync(process.env.E2E_SMS_FILE!, 'utf-8')
+  expect(sms).toContain(`payment ${number} of Rs 10000.00 was paid`)
 })

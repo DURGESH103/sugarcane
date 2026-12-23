@@ -233,3 +233,47 @@ class FarmerStatusHistory(models.Model):
 
     def __str__(self) -> str:
         return f"{self.farmer_id}: {self.from_status or '-'} → {self.to_status}"
+
+
+class ChangeRequestStatus(models.TextChoices):
+    PENDING = "PENDING", "Waiting for review"
+    APPROVED = "APPROVED", "Approved and applied"
+    REJECTED = "REJECTED", "Rejected"
+    CANCELLED = "CANCELLED", "Cancelled by the farmer"
+
+
+class ProfileChangeRequest(TimeStampedModel):
+    """A farmer asks to change verified details; staff review it before anything changes.
+
+    New bank account numbers are stored encrypted, never in ``changes``.
+    """
+
+    number = models.CharField(max_length=30, unique=True)
+    farmer = models.ForeignKey(Farmer, on_delete=models.PROTECT, related_name="change_requests")
+    #: New values of personal and address fields (village as its id).
+    changes = models.JSONField(default=dict, blank=True)
+    #: Values at the time of the request, for the reviewer.
+    current = models.JSONField(default=dict, blank=True)
+    #: New bank details without the account number: holder, IFSC, bank, branch, last4.
+    bank_details = models.JSONField(default=dict, blank=True)
+    bank_account_encrypted = models.TextField(blank=True)
+    reason = models.CharField(max_length=500)
+    document = models.ForeignKey(
+        FarmerDocument, null=True, blank=True, on_delete=models.PROTECT, related_name="change_requests"
+    )
+    status = models.CharField(max_length=10, choices=ChangeRequestStatus.choices, default=ChangeRequestStatus.PENDING)
+    #: Farmer id while pending: one open request per farmer.
+    pending_key = models.PositiveBigIntegerField(unique=True, null=True, blank=True, editable=False)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_remarks = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        db_table = "farmer_change_requests"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return self.number

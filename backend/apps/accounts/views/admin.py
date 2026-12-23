@@ -2,6 +2,7 @@
 
 import django_filters
 from django.db.models import Count, Prefetch
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -13,6 +14,7 @@ from ..constants import Perm, Portal
 from ..models import Permission, Role, RolePermission, User
 from ..permissions import HasPermission, IsStaffUser
 from ..services import password_service, role_service, user_service
+from .auth import photo_response
 
 TAG_USERS = ["Users"]
 TAG_ROLES = ["Roles & permissions"]
@@ -64,6 +66,7 @@ class UserViewSet(
         "deactivate": Perm.USERS_DEACTIVATE,
         "set_password": Perm.USERS_RESET_PASSWORD,
         "permissions": Perm.USERS_VIEW,
+        "photo": Perm.USERS_VIEW,
     }
 
     def get_permissions(self):
@@ -93,6 +96,13 @@ class UserViewSet(
         data.is_valid(raise_exception=True)
         user = user_service.update_user(request.user, user, **data.validated_data)
         return Response(s.UserDetailSerializer(user).data)
+
+    @extend_schema(
+        tags=TAG_USERS, summary="A user's profile photo", responses={(200, "image/jpeg"): OpenApiTypes.BINARY}
+    )
+    @action(detail=True, methods=["get"])
+    def photo(self, request, pk=None):
+        return photo_response(self.get_object())
 
     @extend_schema(tags=TAG_USERS, summary="Re-activate a user", request=None, responses=s.UserDetailSerializer)
     @action(detail=True, methods=["post"])

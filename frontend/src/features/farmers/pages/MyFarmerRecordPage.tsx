@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Eye, FileText, Pencil, Plus } from 'lucide-react'
+import { Eye, FilePenLine, FileText, Pencil, Plus } from 'lucide-react'
 import type { z } from 'zod'
 import {
   Alert,
   Badge,
   Button,
+  ConfirmDialog,
   Card,
   CardBody,
   CardHeader,
@@ -19,20 +20,21 @@ import {
   Modal,
   Select,
   Skeleton,
-  Textarea,
   describedBy,
   useToast,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { applyServerErrors } from '@/lib/forms'
 import { formatDate, formatDateTime, maskMobile } from '@/lib/format'
-import { ownDocumentFileUrl, useOwnFarmerProfile, useUpdateOwnProfile, useUploadOwnDocument } from '../api'
+import { ownDocumentFileUrl, useCancelChangeRequest, useOwnChangeRequests, useOwnFarmerProfile, useUpdateOwnProfile, useUploadOwnDocument } from '../api'
+import { ChangeRequestForm } from '../components/ChangeRequestForm'
+import { ChangeSummary } from '../components/ChangeSummary'
 import { DocumentPicker } from '../components/DocumentPicker'
 import { DocumentViewer } from '../components/DocumentViewer'
 import { DocumentStatusBadge, FarmerStatusBadge } from '../components/FarmerStatusBadge'
-import { DOCUMENT_HINTS, DOCUMENT_LABELS, DOCUMENT_TYPES } from '../constants'
+import { CHANGE_STATUS_TONES, DOCUMENT_HINTS, DOCUMENT_LABELS, DOCUMENT_TYPES } from '../constants'
 import { contactUpdateSchema } from '../schemas'
-import type { DocumentType, OwnFarmerProfile } from '../types'
+import type { ChangeRequest, DocumentType, OwnFarmerProfile } from '../types'
 
 /** The farmer's own registration record: read-only details, editable contact details, documents. */
 export function MyFarmerRecordPage() {
@@ -62,6 +64,9 @@ export function MyFarmerRecordPage() {
 
 function RecordView({ profile }: { profile: OwnFarmerProfile }) {
   const [editing, setEditing] = useState(false)
+  const [requesting, setRequesting] = useState(false)
+  const requests = useOwnChangeRequests()
+  const pending = requests.data?.find((r) => r.status === 'PENDING')
   const [uploading, setUploading] = useState(false)
   const [viewing, setViewing] = useState<OwnFarmerProfile['documents'][number] | null>(null)
   const bank = profile.bank_account
@@ -90,9 +95,16 @@ function RecordView({ profile }: { profile: OwnFarmerProfile }) {
         <CardHeader
           title="Personal details"
           actions={
-            <Button variant="outline" size="sm" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>
-              Edit contact
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>
+                Edit email
+              </Button>
+              {profile.status !== 'REJECTED' && (
+                <Button size="sm" icon={<FilePenLine className="size-4" />} onClick={() => setRequesting(true)} disabled={!!pending}>
+                  Change my details
+                </Button>
+              )}
+            </div>
           }
         />
         <CardBody>
@@ -107,7 +119,11 @@ function RecordView({ profile }: { profile: OwnFarmerProfile }) {
               value={`${profile.address_line}, ${profile.location.village_name}, Tal. ${profile.location.taluka_name}, Dist. ${profile.location.district_name} – ${profile.pincode}`}
             />
           </dl>
-          <p className="mt-4 text-xs text-slate-500">To change your name, mobile number or village, visit the cane development office with proof.</p>
+          <p className="mt-4 text-xs text-slate-500">
+            {pending
+              ? 'Your change request is waiting for review. You can send another once it is decided or withdrawn.'
+              : 'Your name, mobile, address and bank account are checked by the office before they change: use "Change my details".'}
+          </p>
         </CardBody>
       </Card>
 
@@ -125,9 +141,13 @@ function RecordView({ profile }: { profile: OwnFarmerProfile }) {
           ) : (
             <p className="text-sm text-slate-500">No bank account on record.</p>
           )}
-          <p className="mt-4 text-xs text-slate-500">To change your bank account, visit the office with a new passbook or cancelled cheque.</p>
+          <p className="mt-4 text-xs text-slate-500">
+            To use a different account, choose "Change my details" and attach the new passbook or a cancelled cheque.
+          </p>
         </CardBody>
       </Card>
+
+      {!!requests.data?.length && <ChangeRequestsCard requests={requests.data} />}
 
       <Card>
         <CardHeader
@@ -160,7 +180,10 @@ function RecordView({ profile }: { profile: OwnFarmerProfile }) {
         )}
       </Card>
 
-      <Drawer open={editing} onClose={() => setEditing(false)} title="Edit contact details">
+      <Drawer open={requesting} onClose={() => setRequesting(false)} title="Change my details" width="sm:max-w-2xl">
+        {requesting && <ChangeRequestForm profile={profile} onDone={() => setRequesting(false)} />}
+      </Drawer>
+      <Drawer open={editing} onClose={() => setEditing(false)} title="Edit email">
         {editing && <ContactForm profile={profile} onDone={() => setEditing(false)} />}
       </Drawer>
       <UploadOwnDocument open={uploading} onClose={() => setUploading(false)} />
@@ -189,41 +212,22 @@ function ContactForm({ profile, onDone }: { profile: OwnFarmerProfile; onDone: (
   const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<z.input<typeof contactUpdateSchema>, unknown, z.output<typeof contactUpdateSchema>>({
     resolver: zodResolver(contactUpdateSchema),
-    defaultValues: { email: profile.email, address_line: profile.address_line, pincode: profile.pincode },
+    defaultValues: { email: profile.email },
   })
   const { errors, isSubmitting } = form.formState
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null)
     try {
       await update.mutateAsync(values)
-      toast.success('Contact details saved')
+      toast.success('Email saved')
       onDone()
     } catch (error) {
-      setFormError(applyServerErrors(error, form.setError, ['email', 'address_line', 'pincode']))
+      setFormError(applyServerErrors(error, form.setError, ['email']))
     }
   })
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5" aria-label="Contact details">
+    <form onSubmit={onSubmit} noValidate className="space-y-5" aria-label="Email">
       {formError && <Alert tone="danger">{formError}</Alert>}
-      <FormField id="own-address" label="House, street or locality" error={errors.address_line?.message} required>
-        <Textarea
-          id="own-address"
-          rows={2}
-          invalid={!!errors.address_line}
-          aria-describedby={describedBy('own-address', !!errors.address_line)}
-          {...form.register('address_line')}
-        />
-      </FormField>
-      <FormField id="own-pincode" label="PIN code" error={errors.pincode?.message} required>
-        <Input
-          id="own-pincode"
-          inputMode="numeric"
-          maxLength={6}
-          invalid={!!errors.pincode}
-          aria-describedby={describedBy('own-pincode', !!errors.pincode)}
-          {...form.register('pincode')}
-        />
-      </FormField>
       <FormField id="own-email" label="Email" error={errors.email?.message}>
         <Input id="own-email" type="email" invalid={!!errors.email} aria-describedby={describedBy('own-email', !!errors.email)} {...form.register('email')} />
       </FormField>
@@ -293,5 +297,62 @@ function UploadOwnDocument({ open, onClose }: { open: boolean; onClose: () => vo
         <DocumentPicker label={DOCUMENT_LABELS[docType]} hint={DOCUMENT_HINTS[docType]} required value={file} onChange={setFile} />
       </div>
     </Modal>
+  )
+}
+
+function ChangeRequestsCard({ requests }: { requests: ChangeRequest[] }) {
+  const toast = useToast()
+  const cancel = useCancelChangeRequest()
+  const [withdrawing, setWithdrawing] = useState<ChangeRequest | null>(null)
+  return (
+    <Card>
+      <CardHeader title="My change requests" />
+      <ul className="divide-y divide-slate-100">
+        {requests.map((r) => (
+          <li key={r.id} className="space-y-3 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm">
+                <span className="font-mono font-medium text-slate-900">{r.number}</span>
+                <span className="text-slate-500"> · sent {formatDate(r.created_at)}</span>
+              </p>
+              <Badge tone={CHANGE_STATUS_TONES[r.status]}>{r.status_label}</Badge>
+            </div>
+            <ChangeSummary request={r} />
+            <p className="text-sm text-slate-600">
+              <span className="text-slate-500">Reason:</span> {r.reason}
+            </p>
+            {r.decision_remarks && (
+              <p className={r.status === 'REJECTED' ? 'text-sm text-red-700' : 'text-sm text-slate-700'}>
+                <span className="font-medium">Office:</span> {r.decision_remarks}
+              </p>
+            )}
+            {r.status === 'PENDING' && (
+              <Button variant="outline" size="sm" onClick={() => setWithdrawing(r)}>
+                Withdraw request
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ConfirmDialog
+        open={!!withdrawing}
+        title="Withdraw this request?"
+        message="Your details stay as they are now. You can send a new request later."
+        confirmLabel="Withdraw"
+        loading={cancel.isPending}
+        onCancel={() => setWithdrawing(null)}
+        onConfirm={async () => {
+          if (!withdrawing) return
+          try {
+            await cancel.mutateAsync(withdrawing.id)
+            toast.success('Request withdrawn')
+          } catch (error) {
+            toast.error(ApiError.from(error).message)
+          } finally {
+            setWithdrawing(null)
+          }
+        }}
+      />
+    </Card>
   )
 }

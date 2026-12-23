@@ -26,6 +26,8 @@ APP_NAME = "SugarCane Connect"
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
 # Printed on delivery receipts. Left blank, receipts show only the application name.
 FACTORY_NAME = env("FACTORY_NAME", default="")
+# A farmer can reopen a resolved complaint for this many days; after that it closes.
+COMPLAINT_REOPEN_DAYS = env.int("COMPLAINT_REOPEN_DAYS", default=15)
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -50,6 +52,8 @@ INSTALLED_APPS = [
     "apps.procurement",
     "apps.weighbridge",
     "apps.finance",
+    "apps.support",
+    "apps.reports",
 ]
 
 MIDDLEWARE = [
@@ -237,6 +241,15 @@ OTP = {
 SMS_BACKEND = env("SMS_BACKEND", default="apps.notifications.sms.ConsoleSMSBackend")
 # Used only by FileSMSBackend (development and end-to-end tests).
 SMS_FILE_PATH = env("SMS_FILE_PATH", default=str(BASE_DIR / "sms-outbox.jsonl"))
+# MSG91 (SMS_BACKEND=apps.notifications.sms.MSG91SMSBackend). Indian operators deliver only
+# DLT-registered templates: MSG91_TEMPLATES maps a message purpose (OTP purposes such as
+# LOGIN, and notification events such as PAYMENT_PAID) to its MSG91 template id, e.g.
+# MSG91_TEMPLATES=LOGIN=65f0...,PAYMENT_PAID=65f1...
+MSG91_AUTH_KEY = env("MSG91_AUTH_KEY", default="")
+MSG91_SENDER_ID = env("MSG91_SENDER_ID", default="")
+MSG91_TEMPLATES = env.dict("MSG91_TEMPLATES", default={})
+# Background SMS/email for events: tries per message before it is marked failed.
+NOTIFICATION_MAX_ATTEMPTS = env.int("NOTIFICATION_MAX_ATTEMPTS", default=3)
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
 EMAIL_PORT = env.int("EMAIL_PORT", default=25)

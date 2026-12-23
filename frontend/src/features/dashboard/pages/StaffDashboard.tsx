@@ -2,6 +2,7 @@ import { LayoutGrid } from 'lucide-react'
 import { greeting } from '@/lib/format'
 import { Card, CardBody, CardHeader, PageHeader } from '@/components/ui'
 import { useCurrentUser } from '@/features/auth/AuthProvider'
+import { ManagementOverview } from '@/features/reports/components/ManagementOverview'
 import { AccountSecurityCard, RecentNotificationsCard, SecurityTip } from '../components/widgets'
 
 const roleFocus: Record<string, string> = {
@@ -16,6 +17,7 @@ export function StaffDashboard() {
   return (
     <>
       <PageHeader title={`${greeting()}, ${user.full_name.split(' ')[0]}`} description={`${user.role.name} · Staff workspace`} />
+      <ManagementOverview />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>

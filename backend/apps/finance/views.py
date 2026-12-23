@@ -700,3 +700,53 @@ class OwnReceiptView(APIView):
         ):
             data.pop(key, None)
         return Response({"factory_name": settings.FACTORY_NAME, "payment": data})
+
+
+def _statement_response(request, farmer: Farmer):
+    from apps.seasons.models import Season
+
+    from .services import documents
+
+    season_id = _int(request, "season")
+    fmt = request.query_params.get("file_format", "pdf")
+    if fmt == "csv":
+        content, filename, content_type = documents.statement_csv(request.user, farmer, season_id)
+    else:
+        season = Season.objects.filter(pk=season_id).first() if season_id else None
+        content, filename, content_type = documents.statement_pdf(
+            request.user, farmer, season_id, season.name if season else ""
+        )
+    response = HttpResponse(content, content_type=content_type)
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+_statement_params = [OpenApiParameter("file_format", str, enum=["pdf", "csv"]), OpenApiParameter("season", int)]
+
+
+class StatementDownloadView(APIView):
+    def get_permissions(self):
+        return _perm(Perm.FINANCE_VIEW)
+
+    @extend_schema(
+        tags=TAG,
+        summary="Download a farmer's statement (PDF or CSV)",
+        parameters=_statement_params,
+        responses={(200, "application/octet-stream"): OpenApiTypes.BINARY},
+    )
+    def get(self, request, farmer_id: int):
+        return _statement_response(request, get_object_or_404(Farmer.objects.select_related("village"), pk=farmer_id))
+
+
+class OwnStatementDownloadView(APIView):
+    permission_classes = [IsFarmer]
+
+    @extend_schema(
+        tags=TAG_PORTAL,
+        summary="Download my statement (PDF or CSV)",
+        parameters=_statement_params,
+        responses={(200, "application/octet-stream"): OpenApiTypes.BINARY},
+    )
+    def get(self, request):
+        return _statement_response(request, Farmer.objects.select_related("village").get(pk=_own(request).pk))

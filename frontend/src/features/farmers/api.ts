@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, http } from '@/lib/api'
 import type {
   BankInput,
+  ChangeRequest,
+  ChangeRequestInput,
   DocumentStatus,
   DocumentType,
   DuplicateReport,
@@ -27,6 +29,8 @@ export const farmerKeys = {
   duplicates: (id: number) => ['farmers', 'duplicates', id] as const,
   queue: (params: Record<string, string | number>) => ['farmers', 'queue', params] as const,
   own: ['farmers', 'own'] as const,
+  ownChanges: ['farmers', 'own', 'changes'] as const,
+  changes: (params: Record<string, string | number | undefined>) => ['farmers', 'changes', params] as const,
 }
 
 export function useFarmers(filters: FarmerFilters, enabled = true) {
@@ -199,7 +203,7 @@ export function useOwnFarmerProfile(enabled = true) {
 export function useUpdateOwnProfile() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: { email?: string; address_line?: string; pincode?: string }) => api.patch<OwnFarmerProfile>('/farmer/me/', input),
+    mutationFn: (input: { email: string }) => api.patch<OwnFarmerProfile>('/farmer/me/', input),
     onSuccess: (profile) => qc.setQueryData(farmerKeys.own, profile),
   })
 }
@@ -214,5 +218,56 @@ export function useUploadOwnDocument() {
       return api.post<FarmerDocument>('/farmer/me/documents/', body)
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: farmerKeys.own }),
+  })
+}
+
+// ------------------------------------------------------------------ profile change requests
+export function useOwnChangeRequests() {
+  return useQuery({ queryKey: farmerKeys.ownChanges, queryFn: () => api.get<ChangeRequest[]>('/farmer/me/change-requests/') })
+}
+
+export function useRequestChange() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ input, document }: { input: ChangeRequestInput; document: (Blob & { name?: string }) | null }) => {
+      const body = new FormData()
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined && value !== null) body.append(key, String(value))
+      }
+      if (document) body.append('document', document, document.name ?? 'document')
+      return api.post<ChangeRequest>('/farmer/me/change-requests/', body)
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: farmerKeys.own })
+      void qc.invalidateQueries({ queryKey: ['portal', 'dashboard'] })
+    },
+  })
+}
+
+export function useCancelChangeRequest() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => api.post<ChangeRequest>(`/farmer/me/change-requests/${id}/cancel/`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: farmerKeys.own })
+      void qc.invalidateQueries({ queryKey: ['portal', 'dashboard'] })
+    },
+  })
+}
+
+export function useChangeRequests(params: Record<string, string | number | undefined>) {
+  return useQuery({
+    queryKey: farmerKeys.changes(params),
+    queryFn: () => api.page<ChangeRequest>('/farmer-change-requests/', params),
+    placeholderData: (p) => p,
+  })
+}
+
+export function useDecideChangeRequest() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, decision, text }: { id: number; decision: 'approve' | 'reject'; text: string }) =>
+      api.post<ChangeRequest>(`/farmer-change-requests/${id}/${decision}/`, decision === 'approve' ? { remarks: text } : { reason: text }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: farmerKeys.all }),
   })
 }

@@ -48,14 +48,20 @@ def verified_token(client, outbox, mobile):
     return r.json()["data"]
 
 
-def test_full_self_registration_creates_pending_application(client, sms_outbox, village):
+def test_full_self_registration_creates_pending_application(
+    client, sms_outbox, village, django_capture_on_commit_callbacks
+):
     mobile = next_mobile()
     verified = verified_token(client, sms_outbox, mobile)
     assert verified["application"] is None
 
-    r = client.post(
-        BASE, {**form(village), **files()}, format="multipart", HTTP_X_REGISTRATION_TOKEN=verified["registration_token"]
-    )
+    with django_capture_on_commit_callbacks(execute=True):  # the SMS is queued after the commit
+        r = client.post(
+            BASE,
+            {**form(village), **files()},
+            format="multipart",
+            HTTP_X_REGISTRATION_TOKEN=verified["registration_token"],
+        )
     assert r.status_code == 201, r.content
     body = r.json()["data"]
     assert body["status"] == "PENDING" and body["application_ref"].startswith("APP-")

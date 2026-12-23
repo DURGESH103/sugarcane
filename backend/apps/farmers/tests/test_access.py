@@ -81,7 +81,8 @@ def test_farmer_sees_only_their_own_record(make_farmer):
     assert [d["id"] for d in client.get("/api/v1/farmer/me/documents/").json()["data"]] == [my_doc.pk]
 
 
-def test_farmer_can_edit_only_contact_details(make_farmer):
+def test_farmer_can_edit_only_their_email(make_farmer):
+    """Address, name and other verified details change only through a profile change request (Phase 6)."""
     farmer = make_farmer(approve_now=True)
     client = farmer_client(farmer)
     r = client.patch(
@@ -96,8 +97,8 @@ def test_farmer_can_edit_only_contact_details(make_farmer):
     )
     assert r.status_code == 200
     farmer.refresh_from_db()
-    assert farmer.email == "ganesh@example.com" and farmer.address_line == "Plot 4, New Colony"
-    assert farmer.full_name != "Someone Else"
+    assert farmer.email == "ganesh@example.com"
+    assert farmer.address_line != "Plot 4, New Colony" and farmer.full_name != "Someone Else"
 
 
 def test_farmer_can_upload_a_replacement_document(make_farmer):

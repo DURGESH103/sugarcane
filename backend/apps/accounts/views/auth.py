@@ -3,8 +3,11 @@
 import logging
 
 from django.db import transaction
+from django.http import FileResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,7 +21,7 @@ from apps.core.exceptions import ServiceError
 from .. import serializers as s
 from ..cookies import clear_auth_cookies, enforce_csrf, get_refresh_cookie, set_auth_cookies
 from ..models import User
-from ..services import auth_service, password_service, user_service
+from ..services import auth_service, password_service, photo_service, user_service
 from ..throttles import LoginThrottle, OTPThrottle, PasswordThrottle, RefreshThrottle
 from ..tokens import IssuedTokens, issue_tokens
 
@@ -215,4 +218,43 @@ class MeView(APIView):
         data = s.ProfileUpdateSerializer(data=request.data, context={"request": request})
         data.is_valid(raise_exception=True)
         user = user_service.update_profile(request.user, **data.validated_data)
+        return Response(s.MeSerializer(user).data)
+
+
+def photo_response(user: User) -> FileResponse:
+    """Serve a user's profile photo (only ever through an authenticated, permission-checked view)."""
+    if not user.photo:
+        raise ServiceError("No profile photo has been added.", code="not_found", status_code=404)
+    response = FileResponse(user.photo.open("rb"), content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=3600"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+class MePhotoView(APIView):
+    """Every signed-in user, staff or farmer, manages their own profile photo."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(tags=TAG, summary="My profile photo", responses={(200, "image/jpeg"): OpenApiTypes.BINARY})
+    def get(self, request):
+        return photo_response(request.user)
+
+    @extend_schema(
+        tags=TAG,
+        summary="Add or replace my profile photo",
+        description="JPEG or PNG up to 5 MB. Cropped to a 512 px square; location and camera data are removed.",
+        request={"multipart/form-data": s.PhotoUploadSerializer},
+        responses={200: s.MeSerializer},
+    )
+    def put(self, request):
+        data = s.PhotoUploadSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = photo_service.set_photo(request.user, data.validated_data["photo"])
+        return Response(s.MeSerializer(user).data)
+
+    @extend_schema(tags=TAG, summary="Remove my profile photo", request=None, responses={200: s.MeSerializer})
+    def delete(self, request):
+        user = photo_service.remove_photo(request.user)
         return Response(s.MeSerializer(user).data)

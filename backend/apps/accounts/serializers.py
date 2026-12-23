@@ -39,6 +39,7 @@ class MeSerializer(serializers.ModelSerializer):
             "must_change_password",
             "last_login",
             "password_changed_at",
+            "photo_updated_at",
             "created_at",
         ]
         read_only_fields = fields
@@ -91,6 +92,10 @@ class ResetPasswordSerializer(serializers.Serializer):
 class ChangePasswordSerializer(serializers.Serializer):
     current_password = serializers.CharField(max_length=128, trim_whitespace=False)
     new_password = serializers.CharField(max_length=128, trim_whitespace=False)
+
+
+class PhotoUploadSerializer(serializers.Serializer):
+    photo = serializers.FileField(help_text="JPEG or PNG, up to 5 MB. Cropped to a square.")
 
 
 class ProfileUpdateSerializer(serializers.Serializer):
@@ -149,6 +154,7 @@ class UserListSerializer(serializers.ModelSerializer):
             "is_locked",
             "must_change_password",
             "last_login",
+            "photo_updated_at",
             "created_at",
         ]
 

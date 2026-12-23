@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { MapPin, Sprout, Truck } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
+import { ChevronRight, MapPin, Sprout, Truck } from 'lucide-react'
 import { Card, CardBody, EmptyState, ErrorState, Pagination, Skeleton } from '@/components/ui'
 import { useOwnLand } from '@/features/land/api'
 import { CropStatusBadge } from '@/features/land/components/CropStatusBadge'
@@ -15,7 +16,9 @@ type Tab = 'land' | 'deliveries'
 
 /** The farmer's own land, crops and cane deliveries (read-only). */
 export function MyCanePage() {
-  const [tab, setTab] = useState<Tab>('land')
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = params.get('tab') === 'deliveries' ? 'deliveries' : 'land'
+  const setTab = (next: Tab) => setParams(next === 'land' ? {} : { tab: next }, { replace: true })
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold text-slate-900">My cane</h1>
@@ -123,24 +126,29 @@ function MyDeliveries() {
     <Card>
       <ul className="divide-y divide-slate-100">
         {deliveries.data.items.map((d) => (
-          <li key={d.id} className="space-y-1 px-4 py-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-mono text-sm font-medium text-slate-900">{d.delivery_number}</p>
-                <p className="text-xs text-slate-500">
-                  {formatDate(d.delivery_date)} · {d.variety.code}
-                  {d.vehicle_number ? ` · ${displayRegistration(d.vehicle_number)}` : ''}
+          <li key={d.id}>
+            <Link to={`/farmer/cane/deliveries/${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-sm font-medium text-slate-900">{d.delivery_number}</p>
+                    <p className="text-xs text-slate-500">
+                      {formatDate(d.delivery_date)} · {d.variety.code}
+                      {d.vehicle_number ? ` · ${displayRegistration(d.vehicle_number)}` : ''}
+                    </p>
+                  </div>
+                  <DeliveryStatusBadge status={d.status} />
+                </div>
+                <p className="text-sm text-slate-700">
+                  {d.accepted_weight_kg
+                    ? `Accepted ${formatQuintals(d.accepted_weight_kg)}`
+                    : d.status === 'REJECTED'
+                      ? `Rejected: ${d.status_reason}`
+                      : d.weighment_status_label}
                 </p>
               </div>
-              <DeliveryStatusBadge status={d.status} />
-            </div>
-            <p className="text-sm text-slate-700">
-              {d.accepted_weight_kg
-                ? `Accepted ${formatQuintals(d.accepted_weight_kg)}`
-                : d.status === 'REJECTED'
-                  ? `Rejected: ${d.status_reason}`
-                  : d.weighment_status_label}
-            </p>
+              <ChevronRight className="size-5 shrink-0 text-slate-400" aria-hidden="true" />
+            </Link>
           </li>
         ))}
       </ul>

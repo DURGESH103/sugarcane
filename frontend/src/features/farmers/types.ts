@@ -228,3 +228,51 @@ export interface OwnFarmerProfile {
   bank_account: Pick<BankAccount, 'account_holder_name' | 'account_number_masked' | 'ifsc' | 'bank_name' | 'branch_name' | 'is_verified'> | null
   documents: Omit<FarmerDocument, 'reviewed_by_name' | 'reviewed_at'>[]
 }
+
+export type ChangeRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+
+/** Values are as stored: dates as yyyy-mm-dd, the village as its id (names in village_names). */
+export type ChangeValues = Partial<
+  Record<
+    'full_name' | 'relation_type' | 'relative_name' | 'mobile' | 'date_of_birth' | 'gender' | 'village' | 'address_line' | 'pincode',
+    string | number | null
+  >
+>
+
+export interface ChangeRequest {
+  id: number
+  number: string
+  changes: ChangeValues
+  current: ChangeValues & { bank?: { account_holder_name: string; last4: string; ifsc: string; bank_name: string } }
+  bank_details: { account_holder_name?: string; ifsc?: string; bank_name?: string; branch_name?: string; last4?: string }
+  reason: string
+  document_id: number | null
+  document_status: string
+  status: ChangeRequestStatus
+  status_label: string
+  created_at: string
+  decided_at: string | null
+  decision_remarks: string
+  village_names: Record<string, string>
+  // Staff view only
+  farmer?: { id: number; farmer_code: string | null; full_name: string; mobile: string; status: FarmerStatus }
+  decided_by_name?: string
+}
+
+export interface ChangeRequestInput {
+  full_name?: string
+  relation_type?: RelationType
+  relative_name?: string
+  mobile?: string
+  date_of_birth?: string | null
+  gender?: Gender
+  village?: number
+  address_line?: string
+  pincode?: string
+  account_holder_name?: string
+  account_number?: string
+  ifsc?: string
+  bank_name?: string
+  branch_name?: string
+  reason: string
+}

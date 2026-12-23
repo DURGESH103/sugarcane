@@ -1,22 +1,26 @@
-import { Home, IdCard, UserRound, Wallet, Wheat } from 'lucide-react'
+import { CircleUserRound, Home, LifeBuoy, Wallet, Wheat } from 'lucide-react'
 import { Suspense } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { FullPageSpinner } from '@/components/ui'
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
 import { cn } from '@/lib/cn'
 import { BrandMark, BrandName } from './Brand'
+import { OfflineBanner } from './OfflineBanner'
 import { ProfileMenu } from './ProfileMenu'
 
+/** Home · Cane · Payments · Help · Me. Other farmer pages (record, profile, notifications) open from Me. */
 const tabs = [
   { to: '/farmer', label: 'Home', icon: Home, end: true },
-  { to: '/farmer/record', label: 'My record', icon: IdCard, end: false },
-  { to: '/farmer/cane', label: 'My cane', icon: Wheat, end: false },
+  { to: '/farmer/cane', label: 'Cane', icon: Wheat, end: false },
   { to: '/farmer/payments', label: 'Payments', icon: Wallet, end: false },
-  { to: '/farmer/profile', label: 'Profile', icon: UserRound, end: false },
+  { to: '/farmer/help', label: 'Help', icon: LifeBuoy, end: false },
+  { to: '/farmer/me', label: 'Me', icon: CircleUserRound, end: false, also: ['/farmer/record', '/farmer/profile', '/farmer/notifications'] },
 ]
 
 /** Smartphone-first layout: compact app bar plus a bottom tab bar on phones, top links on larger screens. */
 export function FarmerShell() {
+  const { pathname } = useLocation()
+  const on = (tab: (typeof tabs)[number], isActive: boolean) => isActive || !!tab.also?.some((p) => pathname.startsWith(p))
   return (
     <div className="min-h-dvh bg-canvas">
       <a
@@ -38,7 +42,7 @@ export function FarmerShell() {
                 className={({ isActive }) =>
                   cn(
                     'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                    isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100',
+                    on(tab, isActive) ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-100',
                   )
                 }
               >
@@ -52,6 +56,7 @@ export function FarmerShell() {
             <ProfileMenu />
           </div>
         </div>
+        <OfflineBanner />
       </header>
 
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pt-5 pb-28 focus:outline-none md:pb-10">
@@ -68,12 +73,15 @@ export function FarmerShell() {
                 to={tab.to}
                 end={tab.end}
                 className={({ isActive }) =>
-                  cn('relative flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium', isActive ? 'text-brand-700' : 'text-slate-500')
+                  cn(
+                    'relative flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium',
+                    on(tab, isActive) ? 'text-brand-700' : 'text-slate-500',
+                  )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    {isActive && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-brand-600" aria-hidden="true" />}
+                    {on(tab, isActive) && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-brand-600" aria-hidden="true" />}
                     <span className="relative">
                       <tab.icon className="size-6" aria-hidden="true" />
                     </span>

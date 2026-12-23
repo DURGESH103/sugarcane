@@ -5,6 +5,7 @@ import { useAuth, useCurrentUser } from '@/features/auth/AuthProvider'
 import { PERMISSIONS } from '@/features/auth/types'
 import { actionTone } from '@/features/audit/actionTone'
 import { useAuditLogs } from '@/features/audit/api'
+import { ManagementOverview } from '@/features/reports/components/ManagementOverview'
 import { useUserCount } from '@/features/users/api'
 import { formatRelative, greeting } from '@/lib/format'
 import { AccountSecurityCard, RecentNotificationsCard, SystemStatusCard } from '../components/widgets'
@@ -38,6 +39,8 @@ export function AdminDashboard() {
   return (
     <>
       <PageHeader title={`${greeting()}, ${user.full_name.split(' ')[0]}`} description={`${user.role.name} · Administration overview`} />
+
+      <ManagementOverview />
 
       {canViewUsers && (
         <section aria-label="Account summary" className="mb-6 grid gap-4 sm:grid-cols-3">

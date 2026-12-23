@@ -22,11 +22,14 @@ from django.db import IntegrityError, transaction
 from django.db.models import Min, Sum
 from django.utils import timezone
 
+from apps.accounts.constants import Perm
 from apps.audit import services as audit
 from apps.audit.models import AuditAction
 from apps.core import crypto
 from apps.core.exceptions import ServiceError
 from apps.farmers.models import Farmer, FarmerStatus
+from apps.notifications import events
+from apps.notifications.models import NotificationEvent
 
 from ..models import (
     EntryType,
@@ -67,6 +70,24 @@ def _event(payment: Payment, event: str, label: str, actor, remarks: str = "", d
 
 def _lock(payment: Payment) -> Payment:
     return Payment.objects.select_for_update().select_related("farmer").get(pk=payment.pk)
+
+
+def _tell(payment: Payment, event: str, title: str, text: str, values: list, staff: tuple[str, ...] = ()) -> None:
+    """Tell the farmer (and, for failures, the accounts staff) once the change is saved."""
+    events.emit(
+        event,
+        events.Message(title=title, body=text[0].upper() + text[1:], sms=text, values=values),
+        [events.farmer_recipient(payment.farmer, link="/farmer/payments")],
+    )
+    if staff:
+        events.emit(
+            event,
+            events.Message(
+                title=f"{title}: {payment.number}",
+                body=f"{payment.farmer.full_name} ({payment.farmer.farmer_code}): {text}",
+            ),
+            [r for code in staff for r in events.staff_with(code, link=f"/finance/payments/{payment.pk}")],
+        )
 
 
 def _check_amount(farmer: Farmer, amount: Decimal, exclude_payment: int | None = None) -> None:
@@ -152,6 +173,13 @@ def approve(actor, payment: Payment, remarks: str = "") -> Payment:
         payment.save()
         _event(payment, "APPROVED", "Payment approved", actor, remarks)
         audit.record(AuditAction.PAYMENT_APPROVED, actor=actor, entity=payment, changes={"amount": str(payment.amount)})
+        _tell(
+            payment,
+            NotificationEvent.PAYMENT_APPROVED,
+            "Payment approved",
+            f"payment {payment.number} of Rs {payment.amount} is approved and will be sent to your bank account.",
+            [payment.number, str(payment.amount)],
+        )
     return payment
 
 
@@ -267,6 +295,13 @@ def record_paid(actor, payment: Payment, bank_reference: str, paid_on: date, not
             entity=payment,
             changes={"reference": reference, "amount": str(payment.amount)},
         )
+        _tell(
+            payment,
+            NotificationEvent.PAYMENT_PAID,
+            "Payment made",
+            f"payment {payment.number} of Rs {payment.amount} was paid on {paid_on:%d-%m-%Y}, bank reference {reference}.",
+            [payment.number, str(payment.amount), f"{paid_on:%d-%m-%Y}", reference],
+        )
     return payment
 
 
@@ -284,6 +319,15 @@ def record_failed(actor, payment: Payment, reason: str) -> Payment:
     payment.save()
     _event(payment, "FAILED", "Payment failed", actor, reason)
     audit.record(AuditAction.PAYMENT_FAILED, actor=actor, entity=payment, changes={"reason": reason})
+    _tell(
+        payment,
+        NotificationEvent.PAYMENT_FAILED,
+        "Payment failed",
+        f"payment {payment.number} of Rs {payment.amount} could not be completed: {reason[:100]}. "
+        "Please check your bank details with the factory office.",
+        [payment.number, str(payment.amount), reason[:100]],
+        staff=(Perm.FINANCE_PAYMENTS_PREPARE, Perm.FINANCE_PAYMENTS_APPROVE),
+    )
     return payment
 
 

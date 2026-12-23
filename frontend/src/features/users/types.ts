@@ -11,6 +11,7 @@ export interface UserListItem {
   is_locked: boolean
   must_change_password: boolean
   last_login: string | null
+  photo_updated_at: string | null
   created_at: string
 }
 

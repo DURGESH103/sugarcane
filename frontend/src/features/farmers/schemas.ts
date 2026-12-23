@@ -111,8 +111,5 @@ export const reasonSchema = z.object({
 
 export const remarkSchema = z.object({ text: z.string().trim().max(500, 'Use at most 500 characters') })
 
-export const contactUpdateSchema = z.object({
-  email: personalSchema.shape.email,
-  address_line: addressSchema.shape.address_line,
-  pincode: pincodeSchema,
-})
+/** The only detail a farmer changes directly; everything else goes through a change request. */
+export const contactUpdateSchema = z.object({ email: personalSchema.shape.email })

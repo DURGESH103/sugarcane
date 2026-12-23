@@ -74,6 +74,12 @@ class Perm:
     FINANCE_PAYMENTS_RECORD = "finance.payments_record"
     FINANCE_RECONCILE = "finance.reconcile"
     FINANCE_EXPORT = "finance.export"
+    # Phase 6: farmer self-service
+    COMPLAINTS_VIEW = "complaints.view"
+    COMPLAINTS_MANAGE = "complaints.manage"
+    PORTAL_MANAGE = "portal.manage"
+    # Phase 7: reports, analytics and notifications (reports reuse each module's view/export codes)
+    SETTINGS_MANAGE = "settings.manage"
 
 
 # Portals each login screen accepts.

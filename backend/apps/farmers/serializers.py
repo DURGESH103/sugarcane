@@ -15,6 +15,7 @@ from .models import (
     FarmerStatus,
     FarmerStatusHistory,
     Gender,
+    ProfileChangeRequest,
     RelationType,
 )
 
@@ -130,21 +131,12 @@ class RegistrationSubmitSerializer(FarmerInputSerializer, BankInputSerializer):
 
 
 class OwnProfileUpdateSerializer(serializers.Serializer):
-    email = serializers.EmailField(max_length=254, required=False, allow_blank=True)
-    address_line = serializers.CharField(max_length=255, required=False)
-    pincode = serializers.CharField(max_length=6, required=False)
+    """What a farmer may change directly. Everything else goes through a profile change request."""
 
-    def validate_pincode(self, value):
-        return _run(v.clean_pincode, value)
+    email = serializers.EmailField(max_length=254, required=False, allow_blank=True)
 
     def validate_email(self, value):
         return (value or "").lower()
-
-    def validate_address_line(self, value):
-        value = " ".join(value.split())
-        if len(value) < 3:
-            raise serializers.ValidationError("Enter the house, street or locality.")
-        return value
 
 
 class ReasonSerializer(serializers.Serializer):
@@ -472,3 +464,104 @@ class RegistrationVerifiedSerializer(serializers.Serializer):
     registration_token = serializers.CharField()
     expires_in = serializers.IntegerField()
     application = ApplicationSummarySerializer(allow_null=True)
+
+
+# --------------------------------------------------------------------------- profile change requests
+class ChangeRequestInputSerializer(serializers.Serializer):
+    """Only the fields the farmer wants to change are sent; bank details all together or not at all."""
+
+    full_name = serializers.CharField(max_length=150, required=False)
+    relation_type = serializers.ChoiceField(choices=RelationType.choices, required=False)
+    relative_name = serializers.CharField(max_length=150, required=False)
+    mobile = MobileField(required=False)
+    date_of_birth = serializers.DateField(required=False, allow_null=True)
+    gender = serializers.ChoiceField(choices=Gender.choices, required=False, allow_blank=True)
+    village = serializers.PrimaryKeyRelatedField(
+        queryset=Village.objects.filter(is_active=True, taluka__is_active=True), required=False
+    )
+    address_line = serializers.CharField(max_length=255, required=False)
+    pincode = serializers.CharField(max_length=6, required=False)
+    account_holder_name = serializers.CharField(max_length=150, required=False)
+    account_number = serializers.CharField(max_length=18, required=False)
+    ifsc = serializers.CharField(max_length=11, required=False)
+    bank_name = serializers.CharField(max_length=120, required=False)
+    branch_name = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    reason = serializers.CharField(max_length=500)
+
+    BANK = ("account_holder_name", "account_number", "ifsc", "bank_name")
+
+    def validate_full_name(self, value):
+        return _run(v.clean_name, value, "Full name")
+
+    def validate_relative_name(self, value):
+        return _run(v.clean_name, value, "Father's or husband's name")
+
+    def validate_pincode(self, value):
+        return _run(v.clean_pincode, value)
+
+    def validate_address_line(self, value):
+        return " ".join(value.split())
+
+    def validate_account_number(self, value):
+        return _run(v.clean_account_number, value)
+
+    def validate_ifsc(self, value):
+        return _run(v.clean_ifsc, value)
+
+    def validate(self, attrs):
+        given = [k for k in self.BANK if attrs.get(k)]
+        if given and len(given) != len(self.BANK):
+            missing = [k for k in self.BANK if not attrs.get(k)]
+            raise serializers.ValidationError({k: ["Needed when changing bank details."] for k in missing})
+        return attrs
+
+
+class ChangeRequestSerializer(serializers.ModelSerializer):
+    status_label = serializers.CharField(source="get_status_display")
+    farmer = serializers.SerializerMethodField()
+    decided_by_name = serializers.CharField(source="decided_by.full_name", default="")
+    document_id = serializers.IntegerField(source="document.id", default=None)
+    document_status = serializers.CharField(source="document.status", default="")
+    village_names = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProfileChangeRequest
+        fields = [
+            "id",
+            "number",
+            "farmer",
+            "changes",
+            "current",
+            "bank_details",
+            "reason",
+            "document_id",
+            "document_status",
+            "status",
+            "status_label",
+            "created_at",
+            "decided_by_name",
+            "decided_at",
+            "decision_remarks",
+            "village_names",
+        ]
+
+    def get_farmer(self, obj) -> dict:
+        f = obj.farmer
+        return {
+            "id": f.pk,
+            "farmer_code": f.farmer_code,
+            "full_name": f.full_name,
+            "mobile": f.mobile,
+            "status": f.status,
+        }
+
+    def get_village_names(self, obj) -> dict:
+        """Villages are stored by id; give their names so the old and new values can be read."""
+        ids = {v for v in ((obj.changes or {}).get("village"), (obj.current or {}).get("village")) if v}
+        names = dict(Village.objects.filter(pk__in=ids).values_list("pk", "name")) if ids else {}
+        return {str(k): v for k, v in names.items()}
+
+
+class OwnChangeRequestSerializer(ChangeRequestSerializer):
+    class Meta(ChangeRequestSerializer.Meta):
+        fields = [f for f in ChangeRequestSerializer.Meta.fields if f not in ("decided_by_name", "farmer")]

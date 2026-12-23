@@ -52,3 +52,22 @@ export const ACCEPTED_DOCUMENT_TYPES = 'image/jpeg,image/png,application/pdf'
 
 /** Statuses a staff user can still act on before a decision. */
 export const OPEN_STATUSES: FarmerStatus[] = ['PENDING', 'VERIFIED']
+
+export const CHANGE_FIELD_LABELS: Record<string, string> = {
+  full_name: 'Full name',
+  relation_type: 'Relation',
+  relative_name: "Father's or husband's name",
+  mobile: 'Mobile',
+  date_of_birth: 'Date of birth',
+  gender: 'Gender',
+  village: 'Village',
+  address_line: 'House, street or locality',
+  pincode: 'PIN code',
+}
+
+export const CHANGE_STATUS_TONES: Record<'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED', BadgeTone> = {
+  PENDING: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'danger',
+  CANCELLED: 'neutral',
+}

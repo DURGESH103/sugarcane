@@ -9,6 +9,7 @@ import type {
   DeliverySummary,
   DeliveryUpdateInput,
   OwnDelivery,
+  OwnDeliveryDetail,
   Receipt,
   ReportGroup,
   Transporter,
@@ -26,6 +27,7 @@ export const deliveryKeys = {
   vehicles: (params: Record<string, string | number | undefined>) => ['deliveries', 'vehicles', params] as const,
   transporters: (params: Record<string, string | number | undefined>) => ['deliveries', 'transporters', params] as const,
   own: (params: Record<string, string | number | undefined>) => ['deliveries', 'own', params] as const,
+  ownDetail: (id: number) => ['deliveries', 'own-detail', id] as const,
 }
 
 // ------------------------------------------------------------------ fleet
@@ -141,5 +143,13 @@ export function useOwnDeliveries(params: { page: number; season?: string }) {
     queryKey: deliveryKeys.own(params),
     queryFn: () => api.page<OwnDelivery>('/farmer/me/deliveries/', params),
     placeholderData: (prev) => prev,
+  })
+}
+
+export function useOwnDelivery(id: number) {
+  return useQuery({
+    queryKey: deliveryKeys.ownDetail(id),
+    queryFn: () => api.get<OwnDeliveryDetail>(`/farmer/me/deliveries/${id}/`),
+    enabled: id > 0,
   })
 }

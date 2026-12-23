@@ -12,4 +12,5 @@ urlpatterns = [
     path("password/reset/", v.ResetPasswordView.as_view(), name="auth-password-reset"),
     path("password/change/", v.ChangePasswordView.as_view(), name="auth-password-change"),
     path("me/", v.MeView.as_view(), name="auth-me"),
+    path("me/photo/", v.MePhotoView.as_view(), name="auth-me-photo"),
 ]

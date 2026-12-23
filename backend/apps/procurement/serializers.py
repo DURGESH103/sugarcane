@@ -280,3 +280,40 @@ class OwnDeliverySerializer(serializers.ModelSerializer):
             "accepted_weight_kg",
             "status_reason",
         ]
+
+
+class OwnDeliveryDetailSerializer(OwnDeliverySerializer):
+    """A farmer's own delivery with its weighment. Staff names and internal notes are left out."""
+
+    vehicle_type = serializers.CharField(source="vehicle.get_vehicle_type_display", default="")
+    transporter_name = serializers.CharField(source="transporter.name", default="")
+    weighment = serializers.SerializerMethodField()
+
+    class Meta(OwnDeliverySerializer.Meta):
+        fields = [
+            *OwnDeliverySerializer.Meta.fields,
+            "vehicle_type",
+            "transporter_name",
+            "driver_name",
+            "accepted_at",
+            "weighment",
+        ]
+
+    def get_weighment(self, delivery) -> dict | None:
+        from apps.weighbridge.models import WeighmentStatus
+
+        w = delivery.weighments.filter(status=WeighmentStatus.COMPLETED).select_related("gross_device").first()
+        if w is None:
+            return None
+        return {
+            "slip_number": w.slip_number,
+            "weighbridge": w.gross_device.code if w.gross_device else "",
+            "gross_kg": str(w.effective_gross_kg),
+            "gross_at": w.gross_at,
+            "tare_kg": str(w.effective_tare_kg),
+            "tare_at": w.tare_at,
+            "net_kg": str(w.net_kg),
+            "confirmed_at": w.confirmed_at,
+            "manual": "MANUAL" in (w.gross_source, w.tare_source),
+            "corrected": w.effective_gross_kg != w.gross_kg or w.effective_tare_kg != w.tare_kg,
+        }

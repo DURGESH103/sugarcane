@@ -15,6 +15,7 @@ _seq = itertools.count(1)
 def _isolation():
     cache.clear()
     LocMemSMSBackend.outbox.clear()
+    LocMemSMSBackend.fail_with = None
     yield
     cache.clear()
 

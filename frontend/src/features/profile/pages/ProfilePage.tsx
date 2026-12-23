@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useLocation } from 'react-router'
 import { z } from 'zod'
-import { Alert, Avatar, Badge, Button, Card, CardBody, CardHeader, FormField, Input, PageHeader, describedBy, useToast } from '@/components/ui'
+import { Alert, Badge, Button, Card, CardBody, CardHeader, FormField, Input, PageHeader, describedBy, useToast } from '@/components/ui'
 import { authApi } from '@/features/auth/api'
 import { useAuth, useCurrentUser } from '@/features/auth/AuthProvider'
 import { ChangePasswordForm } from '@/features/auth/components/ChangePasswordForm'
 import { applyServerErrors } from '@/lib/forms'
+import { ProfilePhoto } from '../components/ProfilePhoto'
 import { formatDateTime, maskMobile } from '@/lib/format'
 
 const profileSchema = z.object({
@@ -51,13 +52,13 @@ export function ProfilePage() {
     <>
       <PageHeader
         title="My profile"
-        description="Your account details and security settings."
+        description="Your photo, account details and security settings."
         breadcrumbs={isFarmer ? undefined : [{ label: 'Home', to: '/' }, { label: 'My profile' }]}
       />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="h-fit">
           <CardBody className="flex flex-col items-center py-8 text-center">
-            <Avatar name={user.full_name} size="lg" />
+            <ProfilePhoto />
             <p className="mt-3 text-base font-semibold text-slate-900">{user.full_name}</p>
             <p className="text-sm text-slate-500">{user.username}</p>
             <Badge tone="brand" className="mt-3">

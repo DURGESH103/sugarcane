@@ -17,6 +17,8 @@ def test_me_returns_profile_role_and_permissions(auth_client):
     assert data["role"] == {"code": "FACTORY_MANAGER", "name": "Factory Manager", "portal": "ADMIN"}
     assert data["permissions"] == [
         "audit.view",
+        "complaints.manage",
+        "complaints.view",
         "deliveries.cancel",
         "deliveries.export",
         "deliveries.view",
@@ -30,8 +32,10 @@ def test_me_returns_profile_role_and_permissions(auth_client):
         "finance.view",
         "land.view",
         "locations.manage",
+        "portal.manage",
         "roles.view",
         "seasons.manage",
+        "settings.manage",
         "users.view",
         "varieties.manage",
         "vehicles.manage",

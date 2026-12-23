@@ -120,7 +120,7 @@ def _create_and_deliver(user: User | None, purpose: str, channel_type: str, dest
         f"It is valid for {minutes} minutes. Do not share it with anyone."
     )
     if channel_type == OTPChannel.SMS:
-        send_sms(destination, message, purpose=purpose)
+        send_sms(destination, message, purpose=purpose, values=[code, str(minutes)])
         masked = mask_mobile(destination)
     else:
         send_mail("SugarCane Connect verification code", message, None, [destination])

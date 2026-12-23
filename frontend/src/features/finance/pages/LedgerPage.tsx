@@ -8,6 +8,7 @@ import { useFarmer } from '@/features/farmers/api'
 import { FarmerPicker } from '@/features/farmers/components/FarmerPicker'
 import { toPicked } from '@/features/farmers/picked'
 import { useSeasons } from '@/features/seasons/api'
+import { StatementDownload } from '../components/StatementDownload'
 import { kgToQuintals } from '@/features/weighbridge/constants'
 import { ApiError } from '@/lib/api'
 import { formatDate, plural } from '@/lib/format'
@@ -70,7 +71,7 @@ export function LedgerPage() {
       {farmerId > 0 && statement.data && <StatementCard s={statement.data} />}
       {farmerId > 0 && (
         <Card className="mt-6">
-          <CardHeader title="Ledger" />
+          <CardHeader title="Ledger" actions={<StatementDownload farmerId={farmerId} season={season} />} />
           <LedgerTable
             rows={ledger.data?.items}
             loading={ledger.isLoading}

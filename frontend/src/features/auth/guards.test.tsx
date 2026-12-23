@@ -21,6 +21,7 @@ function me(overrides: Partial<Me> = {}): Me {
     must_change_password: false,
     last_login: null,
     password_changed_at: null,
+    photo_updated_at: null,
     created_at: '',
     ...overrides,
   }

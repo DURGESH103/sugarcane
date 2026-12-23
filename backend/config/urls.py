@@ -14,6 +14,8 @@ api_v1 = [
     path("", include("apps.procurement.urls")),
     path("", include("apps.weighbridge.urls")),
     path("", include("apps.finance.urls")),
+    path("", include("apps.support.urls")),
+    path("", include("apps.reports.urls")),
     path("schema/", SpectacularAPIView.as_view(api_version="v1"), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="v1:schema"), name="swagger-ui"),
     path("redoc/", SpectacularRedocView.as_view(url_name="v1:schema"), name="redoc"),
