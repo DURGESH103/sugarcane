@@ -34,8 +34,35 @@ describe('role-based navigation', () => {
       'Document verification:/farmers/documents',
       'Import farmers:/farmers/import',
       'Villages and talukas:/farmers/locations',
+      'Land overview:/land',
+      'Land records:/land/list',
+      'Crops:/land/crops',
+      'Varieties and units:/land/masters',
+      'Delivery overview:/deliveries',
+      'New delivery:/deliveries/new',
+      'All deliveries:/deliveries/list',
+      'Vehicles:/deliveries/vehicles',
+      'Transporters:/deliveries/transporters',
+      'Delivery reports:/deliveries/reports',
+      'Weighbridge overview:/weighbridge',
+      'Weighment desk:/weighbridge/desk',
+      'Weighments:/weighbridge/records',
+      'Corrections:/weighbridge/corrections',
+      'Devices:/weighbridge/devices',
+      'Weighbridge reports:/weighbridge/reports',
+      'Finance overview:/finance',
+      'Cane rates:/finance/rates',
+      'Payment calculation:/finance/calculation',
+      'Advances:/finance/advances',
+      'Deductions:/finance/deductions',
+      'Adjustments:/finance/adjustments',
+      'Payments:/finance/payments',
+      'Outstanding:/finance/outstanding',
+      'Farmer ledger:/finance/ledger',
+      'Reconciliation:/finance/reconciliation',
       'Users:/admin/users',
       'Roles & permissions:/admin/roles',
+      'Seasons:/admin/seasons',
       'Audit trail:/admin/audit-logs',
       'Notifications:/notifications',
       'My profile:/profile',
@@ -74,6 +101,17 @@ describe('role-based navigation', () => {
     const manager = labels(user('FACTORY_MANAGER', 'ADMIN', ['farmers.view', 'farmers.approve']))
     expect(manager).toContain('Pending registrations:/farmers/pending')
     expect(manager).not.toContain('Document verification:/farmers/documents')
+  })
+
+  it('weighbridge operators get the delivery desk', () => {
+    const operator = labels(
+      user('WEIGHBRIDGE_OPERATOR', 'STAFF', ['farmers.view', 'land.view', 'deliveries.view', 'deliveries.create', 'deliveries.update', 'vehicles.manage']),
+    )
+    expect(operator).toContain('New delivery:/deliveries/new')
+    expect(operator).toContain('Vehicles:/deliveries/vehicles')
+    expect(operator).toContain('Crops:/land/crops')
+    expect(operator).not.toContain('Varieties and units:/land/masters')
+    expect(operator).not.toContain('Seasons:/admin/seasons')
   })
 
   it('an individual override reveals the matching page', () => {

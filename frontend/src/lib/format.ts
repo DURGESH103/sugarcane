@@ -43,3 +43,8 @@ export function maskMobile(mobile?: string | null): string {
   if (!mobile) return '—'
   return `+91 ${mobile.slice(0, 5)} ${mobile.slice(5)}`
 }
+
+/** "1 farmer", "3 farmers" (Indian digit grouping). */
+export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${new Intl.NumberFormat('en-IN').format(count)} ${count === 1 ? singular : pluralForm}`
+}

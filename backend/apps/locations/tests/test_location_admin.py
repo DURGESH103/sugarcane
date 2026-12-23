@@ -43,3 +43,15 @@ def test_village_search_by_name_or_pincode(api, auth_client):
     assert [v["name"] for v in api.get("/api/v1/locations/villages/?search=malk").json()["data"]] == ["Malkapur"]
     assert [v["name"] for v in api.get("/api/v1/locations/villages/?search=415539").json()["data"]] == ["Malkapur"]
     assert api.get(f"/api/v1/locations/villages/?district={district.pk}").json()["data"][0]["taluka_name"] == "Karad"
+
+
+def test_bihar_districts_are_available(client):
+    from apps.locations.models import District, State
+
+    bihar = State.objects.get(code="BR")
+    names = set(District.objects.filter(state=bihar).values_list("name", flat=True))
+    assert len(names) == 38
+    assert {"West Champaran", "East Champaran", "Patna", "Gopalganj"} <= names
+    response = client.get("/api/v1/locations/districts/", {"state": bihar.pk})
+    assert response.status_code == 200
+    assert "West Champaran" in [d["name"] for d in response.json()["data"]]

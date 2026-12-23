@@ -6,14 +6,26 @@ export function SearchInput({
   onChange,
   placeholder = 'Search…',
   label,
+  id,
+  autoFocus,
+  inputSize = 'md',
+  invalid,
 }: {
   value: string
   onChange: (value: string) => void
   placeholder?: string
   label: string
+  id?: string
+  autoFocus?: boolean
+  inputSize?: 'md' | 'lg'
+  invalid?: boolean
 }) {
   return (
     <Input
+      id={id}
+      autoFocus={autoFocus}
+      inputSize={inputSize}
+      invalid={invalid}
       type="search"
       aria-label={label}
       value={value}

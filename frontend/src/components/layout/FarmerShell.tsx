@@ -1,8 +1,7 @@
-import { Bell, Home, IdCard, UserRound } from 'lucide-react'
+import { Home, IdCard, UserRound, Wallet, Wheat } from 'lucide-react'
 import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { FullPageSpinner } from '@/components/ui'
-import { useUnreadCount } from '@/features/notifications/api'
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
 import { cn } from '@/lib/cn'
 import { BrandMark, BrandName } from './Brand'
@@ -11,13 +10,13 @@ import { ProfileMenu } from './ProfileMenu'
 const tabs = [
   { to: '/farmer', label: 'Home', icon: Home, end: true },
   { to: '/farmer/record', label: 'My record', icon: IdCard, end: false },
-  { to: '/farmer/notifications', label: 'Alerts', icon: Bell, end: false },
+  { to: '/farmer/cane', label: 'My cane', icon: Wheat, end: false },
+  { to: '/farmer/payments', label: 'Payments', icon: Wallet, end: false },
   { to: '/farmer/profile', label: 'Profile', icon: UserRound, end: false },
 ]
 
 /** Smartphone-first layout: compact app bar plus a bottom tab bar on phones, top links on larger screens. */
 export function FarmerShell() {
-  const unread = useUnreadCount().data ?? 0
   return (
     <div className="min-h-dvh bg-canvas">
       <a
@@ -48,9 +47,8 @@ export function FarmerShell() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1">
-            <span className="hidden md:block">
-              <NotificationBell />
-            </span>
+            {/* Alerts open from the bell on every screen size; the bottom bar has room for five tabs. */}
+            <NotificationBell />
             <ProfileMenu />
           </div>
         </div>
@@ -63,7 +61,7 @@ export function FarmerShell() {
       </main>
 
       <nav aria-label="Farmer navigation" className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white md:hidden">
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {tabs.map((tab) => (
             <li key={tab.to}>
               <NavLink
@@ -78,12 +76,8 @@ export function FarmerShell() {
                     {isActive && <span className="absolute top-0 h-0.5 w-10 rounded-full bg-brand-600" aria-hidden="true" />}
                     <span className="relative">
                       <tab.icon className="size-6" aria-hidden="true" />
-                      {tab.icon === Bell && unread > 0 && (
-                        <span className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-red-600 ring-2 ring-white" aria-hidden="true" />
-                      )}
                     </span>
                     {tab.label}
-                    {tab.icon === Bell && unread > 0 && <span className="sr-only">, {unread} unread</span>}
                   </>
                 )}
               </NavLink>

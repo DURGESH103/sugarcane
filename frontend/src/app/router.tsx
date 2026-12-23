@@ -32,6 +32,46 @@ const LocationsPage = lazy(() => import('@/features/locations/pages/LocationsPag
 const MyFarmerRecordPage = lazy(() => import('@/features/farmers/pages/MyFarmerRecordPage').then((m) => ({ default: m.MyFarmerRecordPage })))
 const RegisterPage = lazy(() => import('@/features/registration/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })))
 const RegistrationStatusPage = lazy(() => import('@/features/registration/pages/RegistrationStatusPage').then((m) => ({ default: m.RegistrationStatusPage })))
+const SeasonsPage = lazy(() => import('@/features/seasons/pages/SeasonsPage').then((m) => ({ default: m.SeasonsPage })))
+const LandDashboardPage = lazy(() => import('@/features/land/pages/LandDashboardPage').then((m) => ({ default: m.LandDashboardPage })))
+const LandListPage = lazy(() => import('@/features/land/pages/LandListPage').then((m) => ({ default: m.LandListPage })))
+const LandDetailPage = lazy(() => import('@/features/land/pages/LandDetailPage').then((m) => ({ default: m.LandDetailPage })))
+const NewLandPage = lazy(() => import('@/features/land/pages/LandFormPage').then((m) => ({ default: m.NewLandPage })))
+const EditLandPage = lazy(() => import('@/features/land/pages/LandFormPage').then((m) => ({ default: m.EditLandPage })))
+const CropListPage = lazy(() => import('@/features/land/pages/CropListPage').then((m) => ({ default: m.CropListPage })))
+const MastersPage = lazy(() => import('@/features/land/pages/MastersPage').then((m) => ({ default: m.MastersPage })))
+const DeliveryDashboardPage = lazy(() => import('@/features/procurement/pages/DeliveryDashboardPage').then((m) => ({ default: m.DeliveryDashboardPage })))
+const DeliveryListPage = lazy(() => import('@/features/procurement/pages/DeliveryListPage').then((m) => ({ default: m.DeliveryListPage })))
+const NewDeliveryPage = lazy(() => import('@/features/procurement/pages/NewDeliveryPage').then((m) => ({ default: m.NewDeliveryPage })))
+const DeliveryDetailPage = lazy(() => import('@/features/procurement/pages/DeliveryDetailPage').then((m) => ({ default: m.DeliveryDetailPage })))
+const DeliveryReceiptPage = lazy(() => import('@/features/procurement/pages/DeliveryReceiptPage').then((m) => ({ default: m.DeliveryReceiptPage })))
+const VehiclesPage = lazy(() => import('@/features/procurement/pages/VehiclesPage').then((m) => ({ default: m.VehiclesPage })))
+const TransportersPage = lazy(() => import('@/features/procurement/pages/TransportersPage').then((m) => ({ default: m.TransportersPage })))
+const DeliveryReportsPage = lazy(() => import('@/features/procurement/pages/DeliveryReportsPage').then((m) => ({ default: m.DeliveryReportsPage })))
+const MyCanePage = lazy(() => import('@/features/procurement/pages/MyCanePage').then((m) => ({ default: m.MyCanePage })))
+const WeighbridgeDashboardPage = lazy(() =>
+  import('@/features/weighbridge/pages/WeighbridgeDashboardPage').then((m) => ({ default: m.WeighbridgeDashboardPage })),
+)
+const WeighDeskPage = lazy(() => import('@/features/weighbridge/pages/WeighDeskPage').then((m) => ({ default: m.WeighDeskPage })))
+const WeighmentListPage = lazy(() => import('@/features/weighbridge/pages/WeighmentListPage').then((m) => ({ default: m.WeighmentListPage })))
+const WeighmentDetailPage = lazy(() => import('@/features/weighbridge/pages/WeighmentDetailPage').then((m) => ({ default: m.WeighmentDetailPage })))
+const WeighmentSlipPage = lazy(() => import('@/features/weighbridge/pages/WeighmentSlipPage').then((m) => ({ default: m.WeighmentSlipPage })))
+const CorrectionsPage = lazy(() => import('@/features/weighbridge/pages/CorrectionsPage').then((m) => ({ default: m.CorrectionsPage })))
+const DevicesPage = lazy(() => import('@/features/weighbridge/pages/DevicesPage').then((m) => ({ default: m.DevicesPage })))
+const DeviceDetailPage = lazy(() => import('@/features/weighbridge/pages/DeviceDetailPage').then((m) => ({ default: m.DeviceDetailPage })))
+const WeighbridgeReportsPage = lazy(() => import('@/features/weighbridge/pages/WeighbridgeReportsPage').then((m) => ({ default: m.WeighbridgeReportsPage })))
+const FinanceDashboardPage = lazy(() => import('@/features/finance/pages/FinanceDashboardPage').then((m) => ({ default: m.FinanceDashboardPage })))
+const RatesPage = lazy(() => import('@/features/finance/pages/RatesPage').then((m) => ({ default: m.RatesPage })))
+const CalculationPage = lazy(() => import('@/features/finance/pages/CalculationPage').then((m) => ({ default: m.CalculationPage })))
+const EntriesPage = lazy(() => import('@/features/finance/pages/EntriesPage').then((m) => ({ default: m.EntriesPage })))
+const PaymentsPage = lazy(() => import('@/features/finance/pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })))
+const PaymentDetailPage = lazy(() => import('@/features/finance/pages/PaymentDetailPage').then((m) => ({ default: m.PaymentDetailPage })))
+const PaymentReceiptPage = lazy(() => import('@/features/finance/pages/PaymentReceiptPage').then((m) => ({ default: m.PaymentReceiptPage })))
+const OwnReceiptPage = lazy(() => import('@/features/finance/pages/PaymentReceiptPage').then((m) => ({ default: m.OwnReceiptPage })))
+const LedgerPage = lazy(() => import('@/features/finance/pages/LedgerPage').then((m) => ({ default: m.LedgerPage })))
+const OutstandingPage = lazy(() => import('@/features/finance/pages/OutstandingPage').then((m) => ({ default: m.OutstandingPage })))
+const ReconciliationPage = lazy(() => import('@/features/finance/pages/ReconciliationPage').then((m) => ({ default: m.ReconciliationPage })))
+const MyPaymentsPage = lazy(() => import('@/features/finance/pages/MyPaymentsPage').then((m) => ({ default: m.MyPaymentsPage })))
 const UsersPage = lazy(() => import('@/features/users/pages/UsersPage').then((m) => ({ default: m.UsersPage })))
 
 export const routes = [
@@ -219,6 +259,100 @@ export const routes = [
                       },
                     ],
                   },
+                  { path: '/admin/seasons', element: <SeasonsPage /> },
+                  {
+                    path: '/land',
+                    element: <RequirePermission permission={PERMISSIONS.LAND_VIEW} />,
+                    children: [
+                      { index: true, element: <LandDashboardPage /> },
+                      { path: 'list', element: <LandListPage /> },
+                      { path: 'crops', element: <CropListPage /> },
+                      { path: 'masters', element: <MastersPage /> },
+                      {
+                        path: 'new',
+                        element: (
+                          <RequirePermission permission={PERMISSIONS.LAND_MANAGE}>
+                            <NewLandPage />
+                          </RequirePermission>
+                        ),
+                      },
+                      { path: ':id', element: <LandDetailPage /> },
+                      {
+                        path: ':id/edit',
+                        element: (
+                          <RequirePermission permission={PERMISSIONS.LAND_MANAGE}>
+                            <EditLandPage />
+                          </RequirePermission>
+                        ),
+                      },
+                    ],
+                  },
+                  {
+                    path: '/deliveries',
+                    element: <RequirePermission permission={[PERMISSIONS.DELIVERIES_VIEW, PERMISSIONS.VEHICLES_MANAGE]} />,
+                    children: [
+                      { path: 'vehicles', element: <VehiclesPage /> },
+                      { path: 'transporters', element: <TransportersPage /> },
+                      {
+                        element: <RequirePermission permission={PERMISSIONS.DELIVERIES_VIEW} />,
+                        children: [
+                          { index: true, element: <DeliveryDashboardPage /> },
+                          { path: 'list', element: <DeliveryListPage /> },
+                          { path: 'reports', element: <DeliveryReportsPage /> },
+                          {
+                            path: 'new',
+                            element: (
+                              <RequirePermission permission={PERMISSIONS.DELIVERIES_CREATE}>
+                                <NewDeliveryPage />
+                              </RequirePermission>
+                            ),
+                          },
+                          { path: ':id', element: <DeliveryDetailPage /> },
+                          { path: ':id/receipt', element: <DeliveryReceiptPage /> },
+                        ],
+                      },
+                    ],
+                  },
+                  {
+                    path: '/weighbridge',
+                    element: <RequirePermission permission={PERMISSIONS.WEIGHBRIDGE_VIEW} />,
+                    children: [
+                      { index: true, element: <WeighbridgeDashboardPage /> },
+                      {
+                        path: 'desk',
+                        element: (
+                          <RequirePermission permission={PERMISSIONS.WEIGHBRIDGE_WEIGH}>
+                            <WeighDeskPage />
+                          </RequirePermission>
+                        ),
+                      },
+                      { path: 'records', element: <WeighmentListPage /> },
+                      { path: 'records/:id', element: <WeighmentDetailPage /> },
+                      { path: 'records/:id/slip', element: <WeighmentSlipPage /> },
+                      { path: 'corrections', element: <CorrectionsPage /> },
+                      { path: 'devices', element: <DevicesPage /> },
+                      { path: 'devices/:id', element: <DeviceDetailPage /> },
+                      { path: 'reports', element: <WeighbridgeReportsPage /> },
+                    ],
+                  },
+                  {
+                    path: '/finance',
+                    element: <RequirePermission permission={PERMISSIONS.FINANCE_VIEW} />,
+                    children: [
+                      { index: true, element: <FinanceDashboardPage /> },
+                      { path: 'rates', element: <RatesPage /> },
+                      { path: 'calculation', element: <CalculationPage /> },
+                      { path: 'advances', element: <EntriesPage kind="advance" /> },
+                      { path: 'deductions', element: <EntriesPage kind="deduction" /> },
+                      { path: 'adjustments', element: <EntriesPage kind="adjustment" /> },
+                      { path: 'payments', element: <PaymentsPage /> },
+                      { path: 'payments/:id', element: <PaymentDetailPage /> },
+                      { path: 'payments/:id/receipt', element: <PaymentReceiptPage /> },
+                      { path: 'ledger', element: <LedgerPage /> },
+                      { path: 'outstanding', element: <OutstandingPage /> },
+                      { path: 'reconciliation', element: <ReconciliationPage /> },
+                    ],
+                  },
                   { path: '/profile', element: <ProfilePage /> },
                   { path: '/notifications', element: <NotificationsPage /> },
                 ],
@@ -240,6 +374,9 @@ export const routes = [
                 children: [
                   { path: '/farmer', element: <FarmerDashboard /> },
                   { path: '/farmer/record', element: <MyFarmerRecordPage /> },
+                  { path: '/farmer/cane', element: <MyCanePage /> },
+                  { path: '/farmer/payments', element: <MyPaymentsPage /> },
+                  { path: '/farmer/payments/:id/receipt', element: <OwnReceiptPage /> },
                   { path: '/farmer/profile', element: <ProfilePage /> },
                   { path: '/farmer/notifications', element: <NotificationsPage /> },
                 ],

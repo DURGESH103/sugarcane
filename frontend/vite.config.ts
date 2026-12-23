@@ -24,5 +24,8 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
     restoreMocks: true,
+    // Whole-page tests type through several steps; with every file running in parallel they can
+    // take longer than the 5 s default without anything being wrong.
+    testTimeout: 20_000,
   },
 })

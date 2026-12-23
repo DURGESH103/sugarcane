@@ -7,6 +7,7 @@ import { PERMISSIONS } from '@/features/auth/types'
 import { ApiError } from '@/lib/api'
 import { formatDate, formatDateTime, maskMobile } from '@/lib/format'
 import { useFarmer, useFarmerHistory, type Decision } from '../api'
+import { FarmerCaneCard } from '@/features/land/components/FarmerCaneCard'
 import { BankAccountCard } from '../components/BankAccountCard'
 import { DecisionDialog } from '../components/DecisionDialog'
 import { DocumentsCard } from '../components/DocumentsCard'
@@ -172,6 +173,7 @@ function FarmerDetailView({ farmer }: { farmer: FarmerDetail }) {
           </Card>
           <DocumentsCard farmer={farmer} />
           <BankAccountCard farmer={farmer} />
+          <FarmerCaneCard farmerId={farmer.id} farmerStatus={farmer.status} />
         </div>
         <div className="space-y-6 lg:col-span-2">
           <Card>

@@ -28,7 +28,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /\.mobile\.spec\.ts/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /\.(mobile|tablet)\.spec\.ts/ },
+    // Weighbridge cabins use touchscreens and tablets.
+    { name: 'tablet', use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 }, hasTouch: true }, testMatch: /\.tablet\.spec\.ts/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /\.mobile\.spec\.ts/ },
   ],
   webServer: [
@@ -53,6 +55,7 @@ export default defineConfig({
         THROTTLE_OTP: '200/hour',
         THROTTLE_PASSWORD: '200/hour',
         THROTTLE_REGISTRATION: '200/hour',
+        THROTTLE_DEVICE_AGENT: '5000/min',
         // Tests request several codes for the same number in quick succession.
         OTP_RESEND_COOLDOWN_SECONDS: '1',
         E2E_API_PORT: API_PORT,

@@ -7,11 +7,14 @@ import type { Portal } from './types'
 
 /** Requires a signed-in user. Sends users with a pending password change to /change-password. */
 export function RequireAuth({ loginPortal, children }: { loginPortal?: Portal; children?: ReactNode }) {
-  const { status, user } = useAuth()
+  const { status, user, endedReason } = useAuth()
   const location = useLocation()
   if (status === 'loading') return <FullPageSpinner label="Checking your session" />
   if (status === 'anonymous' || !user) {
-    return <Navigate to={loginPathFor(loginPortal)} replace state={{ from: location.pathname + location.search }} />
+    // After a deliberate sign-out the next person to sign in (often someone else on a shared
+    // device) starts on their own home page, not on the page the previous user left open.
+    const from = endedReason === 'signed_out' ? undefined : location.pathname + location.search
+    return <Navigate to={loginPathFor(loginPortal)} replace state={from ? { from } : null} />
   }
   if (user.must_change_password && location.pathname !== '/change-password') {
     return <Navigate to="/change-password" replace />

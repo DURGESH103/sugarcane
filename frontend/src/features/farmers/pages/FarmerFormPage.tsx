@@ -40,6 +40,7 @@ export function NewFarmerPage() {
   const toast = useToast()
   const { hasPermission } = useAuth()
   const canApprove = hasPermission(PERMISSIONS.FARMERS_APPROVE)
+  const canAddPlaces = hasPermission(PERMISSIONS.LOCATIONS_MANAGE)
   const create = useCreateFarmer()
   const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<StaffFarmerValues, unknown, z.output<typeof staffFarmerSchema>>({
@@ -105,7 +106,7 @@ export function NewFarmerPage() {
         <Card>
           <CardHeader title="Address" />
           <CardBody>
-            <AddressFields form={form} />
+            <AddressFields form={form} canAddPlaces={canAddPlaces} />
           </CardBody>
         </Card>
         <Card>
@@ -172,6 +173,8 @@ export function EditFarmerPage() {
 }
 
 function EditFarmerForm({ farmer }: { farmer: FarmerDetail }) {
+  const { hasPermission } = useAuth()
+  const canAddPlaces = hasPermission(PERMISSIONS.LOCATIONS_MANAGE)
   const navigate = useNavigate()
   const toast = useToast()
   const update = useUpdateFarmer(farmer.id)
@@ -224,7 +227,7 @@ function EditFarmerForm({ farmer }: { farmer: FarmerDetail }) {
       <Card>
         <CardHeader title="Address" />
         <CardBody>
-          <AddressFields form={form} />
+          <AddressFields form={form} canAddPlaces={canAddPlaces} />
         </CardBody>
       </Card>
       <p className="text-sm text-slate-500">Bank details and documents are changed from the farmer&apos;s page.</p>

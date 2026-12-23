@@ -29,11 +29,12 @@ export const farmerKeys = {
   own: ['farmers', 'own'] as const,
 }
 
-export function useFarmers(filters: FarmerFilters) {
+export function useFarmers(filters: FarmerFilters, enabled = true) {
   return useQuery({
     queryKey: farmerKeys.list(filters),
     queryFn: () => api.page<FarmerListItem>('/farmers/', { ...filters }),
     placeholderData: (prev) => prev,
+    enabled,
   })
 }
 

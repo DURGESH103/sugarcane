@@ -11,7 +11,7 @@ interface AuthContextValue {
   status: Status
   user: Me | null
   /** Set when the session ended on its own (expiry, revocation, sign-out in another tab). */
-  endedReason: 'expired' | null
+  endedReason: 'expired' | 'signed_out' | null
   login: (portal: LoginPortal, identifier: string, password: string) => Promise<Me>
   loginWithOtp: (mobile: string, code: string) => Promise<Me>
   applySession: (session: Session) => void
@@ -28,11 +28,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Without the CSRF cookie there is no refresh cookie either, so we know immediately that nobody is signed in.
   const [status, setStatus] = useState<Status>(() => (readCookie('sc_csrf') ? 'loading' : 'anonymous'))
   const [user, setUserState] = useState<Me | null>(null)
-  const [endedReason, setEndedReason] = useState<'expired' | null>(null)
+  const [endedReason, setEndedReason] = useState<'expired' | 'signed_out' | null>(null)
   const channelRef = useRef<BroadcastChannel | null>(null)
 
   const clearLocal = useCallback(
-    (reason: 'expired' | null) => {
+    (reason: 'expired' | 'signed_out' | null) => {
       tokenStore.set(null)
       setUserState(null)
       setStatus('anonymous')
@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(CHANNEL)
     channel.onmessage = (event) => {
-      if (event.data === 'logout') clearLocal(null)
+      if (event.data === 'logout') clearLocal('signed_out')
     }
     channelRef.current = channel
     return () => channel.close()
@@ -108,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Even if the server call fails, the local session is cleared.
     }
     channelRef.current?.postMessage('logout')
-    clearLocal(null)
+    clearLocal('signed_out')
   }, [clearLocal])
 
   const hasPermission = useCallback((code: string) => !!user && (user.role.code === 'SUPER_ADMIN' || user.permissions.includes(code)), [user])

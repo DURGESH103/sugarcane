@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useWatch, type FieldErrors, type FieldValues, type Path, type PathValue, type UseFormReturn } from 'react-hook-form'
-import { FormField, Input, Select, Textarea, describedBy } from '@/components/ui'
-import { useDistricts, useStates, useTalukas, useVillages } from '@/features/locations/api'
+import { Alert, Button, FormField, Input, Modal, Select, Textarea, describedBy } from '@/components/ui'
+import { useDistricts, useSaveTaluka, useSaveVillage, useStates, useTalukas, useVillages } from '@/features/locations/api'
+import { ApiError } from '@/lib/api'
 import type { AddressValues } from '../schemas'
 
 type AddressForm = FieldValues & AddressValues
@@ -16,11 +18,15 @@ export function AddressFields<T extends AddressForm>({
   form,
   idPrefix = 'addr',
   size = 'md',
+  canAddPlaces = false,
 }: {
   form: UseFormReturn<T>
   idPrefix?: string
   size?: 'md' | 'lg'
+  /** Staff with locations.manage can add a missing taluka or village without leaving the form. */
+  canAddPlaces?: boolean
 }) {
+  const [adding, setAdding] = useState<'taluka' | 'village' | null>(null)
   const { register, setValue, getValues, control } = form
   const errors = form.formState.errors as FieldErrors<AddressValues>
   const p = (name: keyof AddressValues) => name as unknown as Path<T>
@@ -75,13 +81,19 @@ export function AddressFields<T extends AddressForm>({
             ))}
           </Select>
         </FormField>
-        <FormField id={id('district')} label="District" error={errors.district?.message} required>
+        <FormField
+          id={id('district')}
+          label="District"
+          error={errors.district?.message}
+          hint={state && districts.data?.length === 0 ? 'No districts are set up for this state yet. Contact the factory office.' : undefined}
+          required
+        >
           <Select
             id={id('district')}
             className={fieldClass}
             disabled={!state}
             invalid={!!errors.district}
-            aria-describedby={describedBy(id('district'), !!errors.district)}
+            aria-describedby={describedBy(id('district'), !!errors.district, !!state && districts.data?.length === 0)}
             {...register(p('district'), {
               onChange: () => {
                 set('taluka', '')
@@ -101,7 +113,14 @@ export function AddressFields<T extends AddressForm>({
           id={id('taluka')}
           label="Taluka"
           error={errors.taluka?.message}
-          hint={district && talukas.data?.length === 0 ? 'No talukas are set up for this district yet. Contact the factory office.' : undefined}
+          hint={
+            district && talukas.data?.length === 0
+              ? canAddPlaces
+                ? 'No talukas yet for this district. Use "Add" to create one.'
+                : 'No talukas are set up for this district yet. Contact the factory office.'
+              : undefined
+          }
+          labelAction={canAddPlaces && district ? <AddLink label="Add taluka" onClick={() => setAdding('taluka')} /> : undefined}
           required
         >
           <Select
@@ -124,7 +143,14 @@ export function AddressFields<T extends AddressForm>({
           id={id('village')}
           label="Village"
           error={errors.village?.message}
-          hint={taluka && villages.data?.length === 0 ? 'No villages are set up for this taluka yet. Contact the factory office.' : undefined}
+          hint={
+            taluka && villages.data?.length === 0
+              ? canAddPlaces
+                ? 'No villages yet for this taluka. Use "Add" to create one.'
+                : 'No villages are set up for this taluka yet. Contact the factory office.'
+              : undefined
+          }
+          labelAction={canAddPlaces && taluka ? <AddLink label="Add village" onClick={() => setAdding('village')} /> : undefined}
           required
         >
           <Select
@@ -174,6 +200,121 @@ export function AddressFields<T extends AddressForm>({
           {...register(p('pincode'))}
         />
       </FormField>
+      <AddPlaceDialog
+        kind={adding}
+        parentId={adding === 'taluka' ? Number(district) : Number(taluka)}
+        onClose={() => setAdding(null)}
+        onAdded={(kind, place) => {
+          if (kind === 'taluka') {
+            set('taluka', String(place.id))
+            set('village', '')
+          } else {
+            set('village', String(place.id))
+            if (place.pincode && !getValues(p('pincode'))) set('pincode', place.pincode)
+          }
+          setAdding(null)
+        }}
+      />
+    </div>
+  )
+}
+
+function AddLink({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
+      <Plus className="size-3.5" aria-hidden="true" />
+      {label}
+    </button>
+  )
+}
+
+/** Adds a taluka (to the chosen district) or a village (to the chosen taluka) and selects it. */
+function AddPlaceDialog({
+  kind,
+  parentId,
+  onClose,
+  onAdded,
+}: {
+  kind: 'taluka' | 'village' | null
+  parentId: number
+  onClose: () => void
+  onAdded: (kind: 'taluka' | 'village', place: { id: number; pincode?: string }) => void
+}) {
+  return (
+    <Modal open={!!kind} onClose={onClose} size="sm" title={kind === 'taluka' ? 'Add taluka' : 'Add village'}>
+      {kind && <AddPlaceForm key={kind} kind={kind} parentId={parentId} onClose={onClose} onAdded={onAdded} />}
+    </Modal>
+  )
+}
+
+function AddPlaceForm({
+  kind,
+  parentId,
+  onClose,
+  onAdded,
+}: {
+  kind: 'taluka' | 'village'
+  parentId: number
+  onClose: () => void
+  onAdded: (kind: 'taluka' | 'village', place: { id: number; pincode?: string }) => void
+}) {
+  const saveTaluka = useSaveTaluka()
+  const saveVillage = useSaveVillage()
+  const [name, setName] = useState('')
+  const [pincode, setPincode] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const pending = saveTaluka.isPending || saveVillage.isPending
+
+  // A separate form element would nest inside the farmer form, so submit from the button instead.
+  const submit = async () => {
+    if (name.trim().length < 2) {
+      setError('Enter the name.')
+      return
+    }
+    if (kind === 'village' && pincode && !/^[1-9]\d{5}$/.test(pincode)) {
+      setError('Enter a valid 6-digit PIN code, or leave it empty.')
+      return
+    }
+    setError(null)
+    try {
+      const place =
+        kind === 'taluka'
+          ? await saveTaluka.mutateAsync({ district: parentId, name: name.trim() })
+          : await saveVillage.mutateAsync({ taluka: parentId, name: name.trim(), pincode })
+      onAdded(kind, place)
+    } catch (err) {
+      const apiError = ApiError.from(err)
+      setError(Object.values(apiError.fields)[0]?.[0] ?? apiError.message)
+    }
+  }
+
+  return (
+    <div
+      className="space-y-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          void submit()
+        }
+      }}
+    >
+      {error && <Alert tone="danger">{error}</Alert>}
+      <FormField id="new-place-name" label={kind === 'taluka' ? 'Taluka (block) name' : 'Village name'} required>
+        <Input id="new-place-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} data-autofocus />
+      </FormField>
+      {kind === 'village' && (
+        <FormField id="new-place-pin" label="PIN code" hint="Filled in for farmers who choose this village.">
+          <Input id="new-place-pin" inputMode="numeric" maxLength={6} value={pincode} onChange={(e) => setPincode(e.target.value.trim())} />
+        </FormField>
+      )}
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+        <Button variant="outline" onClick={onClose} disabled={pending}>
+          Cancel
+        </Button>
+        <Button onClick={submit} loading={pending}>
+          {kind === 'taluka' ? 'Add taluka' : 'Add village'}
+        </Button>
+      </div>
     </div>
   )
 }

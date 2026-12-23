@@ -24,6 +24,8 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.
 
 APP_NAME = "SugarCane Connect"
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
+# Printed on delivery receipts. Left blank, receipts show only the application name.
+FACTORY_NAME = env("FACTORY_NAME", default="")
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -43,6 +45,11 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.locations",
     "apps.farmers",
+    "apps.seasons",
+    "apps.land",
+    "apps.procurement",
+    "apps.weighbridge",
+    "apps.finance",
 ]
 
 MIDDLEWARE = [
@@ -75,6 +82,9 @@ if DB_ENGINE == "sqlite":
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / env("SQLITE_NAME", default="local.sqlite3"),
+            # Several writers at once (e.g. the weighbridge agent and a user): take the write lock at
+            # the start of a transaction and wait for it instead of failing with "database is locked".
+            "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
         }
     }
 else:
@@ -178,6 +188,8 @@ REST_FRAMEWORK = {
         "auth_password": env("THROTTLE_PASSWORD", default="10/hour"),
         "auth_refresh": env("THROTTLE_REFRESH", default="60/min"),
         "registration": env("THROTTLE_REGISTRATION", default="30/hour"),
+        # The weighbridge agent sends readings about once a second per device.
+        "device_agent": env("THROTTLE_DEVICE_AGENT", default="600/min"),
     },
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
@@ -274,7 +286,19 @@ SPECTACULAR_SETTINGS = {
     "REDOC_DIST": "SIDECAR",
     "SWAGGER_UI_SETTINGS": {"persistAuthorization": False, "displayRequestDuration": True},
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
-    "ENUM_NAME_OVERRIDES": {},
+    "ENUM_NAME_OVERRIDES": {
+        "FarmerStatusEnum": "apps.farmers.models.FarmerStatus.choices",
+        "DocumentStatusEnum": "apps.farmers.models.DocumentStatus.choices",
+        "SeasonStatusEnum": "apps.seasons.models.SeasonStatus.choices",
+        "CropStatusEnum": "apps.land.models.CropStatus.choices",
+        "DeliveryStatusEnum": "apps.procurement.models.DeliveryStatus.choices",
+        "WeighmentStatusEnum": "apps.procurement.models.WeighmentStatus.choices",
+        "WeighmentRecordStatusEnum": "apps.weighbridge.models.WeighmentStatus.choices",
+        "CorrectionStatusEnum": "apps.weighbridge.models.CorrectionStatus.choices",
+        "RateStatusEnum": "apps.finance.models.RateStatus.choices",
+        "EntryStatusEnum": "apps.finance.models.EntryStatus.choices",
+        "PaymentStatusEnum": "apps.finance.models.PaymentStatus.choices",
+    },
 }
 
 # ---------------------------------------------------------------- logging

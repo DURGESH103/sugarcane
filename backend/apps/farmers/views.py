@@ -27,6 +27,7 @@ from apps.accounts.constants import Perm
 from apps.accounts.permissions import HasPermission, IsFarmer, IsStaffUser
 from apps.accounts.throttles import LoginThrottle, OTPThrottle
 from apps.core.exceptions import ServiceError
+from apps.core.filters import LocalDateFilter
 
 from . import serializers as s
 from .models import DocumentStatus, DocumentType, Farmer, FarmerDocument, FarmerStatus, RegistrationSource
@@ -78,8 +79,8 @@ class FarmerFilter(django_filters.FilterSet):
     village = django_filters.NumberFilter(field_name="village_id")
     taluka = django_filters.NumberFilter(field_name="village__taluka_id")
     district = django_filters.NumberFilter(field_name="village__taluka__district_id")
-    registered_from = django_filters.DateFilter(field_name="registered_at", lookup_expr="date__gte")
-    registered_to = django_filters.DateFilter(field_name="registered_at", lookup_expr="date__lte")
+    registered_from = LocalDateFilter(field_name="registered_at", bound="from")
+    registered_to = LocalDateFilter(field_name="registered_at", bound="to")
     bank_verified = django_filters.BooleanFilter(field_name="bank_account__is_verified")
     pending_documents = django_filters.BooleanFilter(method="filter_pending_documents")
     needs_duplicate_review = django_filters.BooleanFilter()

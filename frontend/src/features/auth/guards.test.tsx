@@ -72,6 +72,7 @@ function renderAt(path: string) {
     { initialEntries: [path] },
   )
   render(<RouterProvider router={router} />)
+  return router
 }
 
 describe('route guards', () => {
@@ -80,6 +81,18 @@ describe('route guards', () => {
   it('sends anonymous staff routes to the staff login', () => {
     renderAt('/admin/users')
     expect(screen.getByText('staff login')).toBeInTheDocument()
+  })
+
+  it('remembers the page to return to when a session ends, but not after signing out', () => {
+    auth.value = { ...auth.value, endedReason: 'expired' }
+    expect(renderAt('/admin/users').state.location.state).toEqual({ from: '/admin/users' })
+  })
+
+  it('starts the next user on their own home page after a deliberate sign-out', () => {
+    auth.value = { ...auth.value, endedReason: 'signed_out' }
+    const router = renderAt('/admin/users')
+    expect(screen.getAllByText('staff login').length).toBeGreaterThan(0)
+    expect(router.state.location.state).toBeNull()
   })
 
   it('sends anonymous farmer routes to the farmer login', () => {

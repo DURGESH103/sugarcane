@@ -25,6 +25,11 @@ def _next(name: str) -> int:
         return seq.last_value
 
 
+def next_in_sequence(name: str) -> int:
+    """Public counter used by other modules (crop registrations, deliveries)."""
+    return _next(name)
+
+
 def next_application_ref() -> str:
     year = timezone.localdate().year
     while True:

@@ -17,14 +17,28 @@ def test_me_returns_profile_role_and_permissions(auth_client):
     assert data["role"] == {"code": "FACTORY_MANAGER", "name": "Factory Manager", "portal": "ADMIN"}
     assert data["permissions"] == [
         "audit.view",
+        "deliveries.cancel",
+        "deliveries.export",
+        "deliveries.view",
         "farmers.approve",
         "farmers.export",
         "farmers.suspend",
         "farmers.view",
         "farmers.view_bank",
+        "finance.export",
+        "finance.rates_approve",
+        "finance.view",
+        "land.view",
         "locations.manage",
         "roles.view",
+        "seasons.manage",
         "users.view",
+        "varieties.manage",
+        "vehicles.manage",
+        "weighbridge.correct_approve",
+        "weighbridge.devices",
+        "weighbridge.export",
+        "weighbridge.view",
     ]
 
 

@@ -26,6 +26,7 @@ REST_FRAMEWORK = {  # noqa: F405
         "auth_password": "1000/min",
         "auth_refresh": "1000/min",
         "registration": "1000/min",
+        "device_agent": "10000/min",
     },
 }
 

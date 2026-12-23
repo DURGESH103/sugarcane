@@ -44,6 +44,36 @@ class Perm:
     FARMERS_IMPORT = "farmers.import"
     FARMERS_EXPORT = "farmers.export"
     LOCATIONS_MANAGE = "locations.manage"
+    # Phase 3: land, crops and cane procurement
+    LAND_VIEW = "land.view"
+    LAND_MANAGE = "land.manage"
+    SEASONS_MANAGE = "seasons.manage"
+    VARIETIES_MANAGE = "varieties.manage"
+    DELIVERIES_VIEW = "deliveries.view"
+    DELIVERIES_CREATE = "deliveries.create"
+    DELIVERIES_UPDATE = "deliveries.update"
+    DELIVERIES_CANCEL = "deliveries.cancel"
+    DELIVERIES_EXPORT = "deliveries.export"
+    VEHICLES_MANAGE = "vehicles.manage"
+    # Phase 4: weighbridge
+    WEIGHBRIDGE_VIEW = "weighbridge.view"
+    WEIGHBRIDGE_WEIGH = "weighbridge.weigh"
+    WEIGHBRIDGE_MANUAL = "weighbridge.manual"
+    WEIGHBRIDGE_CORRECT_REQUEST = "weighbridge.correct_request"
+    WEIGHBRIDGE_CORRECT_APPROVE = "weighbridge.correct_approve"
+    WEIGHBRIDGE_DEVICES = "weighbridge.devices"
+    WEIGHBRIDGE_EXPORT = "weighbridge.export"
+    # Phase 5: finance
+    FINANCE_VIEW = "finance.view"
+    FINANCE_RATES_MANAGE = "finance.rates_manage"
+    FINANCE_RATES_APPROVE = "finance.rates_approve"
+    FINANCE_ENTRIES_MANAGE = "finance.entries_manage"
+    FINANCE_ENTRIES_APPROVE = "finance.entries_approve"
+    FINANCE_PAYMENTS_PREPARE = "finance.payments_prepare"
+    FINANCE_PAYMENTS_APPROVE = "finance.payments_approve"
+    FINANCE_PAYMENTS_RECORD = "finance.payments_record"
+    FINANCE_RECONCILE = "finance.reconcile"
+    FINANCE_EXPORT = "finance.export"
 
 
 # Portals each login screen accepts.

@@ -3,11 +3,22 @@
 Farmer, cane procurement and payment management for a sugar factory.
 React web app (staff, admin and farmer portals) with a Django REST API on MySQL.
 
-> **Status: Phase 2, farmer management.** Phase 1 (sign-in for all three portals, roles and permissions,
-> user administration, audit trail, notifications, app shell) plus grower registration: online
-> self-registration with SMS verification, staff registration, document and bank verification,
-> duplicate detection, approval with Farmer IDs, suspension, CSV/Excel import and export, and the
-> farmer's own record in the portal. Weighbridge, payments and reports arrive in later phases.
+> **Status: Phase 5, farmer finance.** Cane rates with two-person approval, cane credits from accepted
+> weights, advances, deductions and adjustments, payments (prepare → approve → paid/failed, reversals),
+> an append-only farmer ledger, outstanding balances, bank file export, reconciliation, receipts, and
+> each farmer's own account in the portal. No real bank transfers are made.
+>
+> Phase 4: weighbridge. Phases 1–3 plus two-weighing weighments (gross in, tare out),
+> automatic capture through a local weighbridge agent (simulator until the real protocol is known),
+> manual fallback, approved corrections, weighment slips and weighbridge reports.
+>
+> Phase 3: land, crops and cane procurement. Phase 1 (sign-in for all three portals,
+> roles and permissions, user administration, audit trail, notifications, app shell), Phase 2 (grower
+> registration, verification, approval, import/export) and Phase 3: factory seasons, land records,
+> crop registration and history, cane varieties and area units, vehicles and transporters, cane
+> deliveries (registration, arrival, rejection, cancellation, receipts), delivery dashboards and
+> reports, and the farmer's own land and deliveries in the portal. Weighbridge, rates and payments
+> arrive in later phases.
 
 ## Stack
 
@@ -27,10 +38,18 @@ backend/
   apps/accounts/     users, roles, permissions, JWT sessions, OTP, passwords, admin APIs
   apps/audit/        append-only audit log
   apps/notifications/ in-app notifications and SMS adapters
+  apps/locations/    states, districts, talukas, villages
+  apps/farmers/      farmer registration, verification, documents, bank details
+  apps/seasons/      factory (crushing) seasons
+  apps/land/         land records, cane varieties, area units, crop registrations
+  apps/procurement/  vehicles, transporters, cane deliveries, delivery reports
+  apps/weighbridge/  weighbridge devices, agent API, weighments, corrections, reports
+weighbridge-agent/   local service for the weighbridge PC (reads the indicator, sends readings)
 frontend/
   src/components/ui  design-system components (Button, DataTable, Dialog, Toast, …)
   src/components/layout  staff/admin shell, farmer shell, sign-in layout
-  src/features/      auth, dashboard, users, roles, audit, notifications, profile
+  src/features/      auth, dashboard, users, roles, audit, notifications, profile, farmers,
+                     registration, locations, seasons, land, procurement, weighbridge
   src/lib/           API client (token refresh, errors), formatting, hooks
   e2e/               Playwright end-to-end tests
 docs/setup_mysql.sql one-time database and user setup
@@ -198,6 +217,91 @@ from a file-based SMS outbox (`FileSMSBackend`), so no test-only API exists in t
   are never collected.
 - **Import:** *Farmers → Import*. Check the file first (nothing is saved), then import. All rows must be valid.
   Imported farmers are approved straight away and keep their existing IDs if given.
+
+## Land, crops and deliveries (Phase 3)
+
+**Before the first delivery** a factory manager (or super admin):
+
+1. adds the crushing season under *Administration → Seasons* and opens it (only one season can be active);
+2. adds the cane varieties the factory accepts under *Land → Varieties and units* (the list starts empty);
+3. adds local land units such as bigha or kattha with the size used in the district (hectare and acre are built in).
+   A unit without a size is kept as entered and left out of hectare totals.
+
+| Record | Numbering | Rules |
+|---|---|---|
+| Land record | — | One plot (village + survey/khesra number) per farmer; the same plot on another farmer is shown as a possible co-holder, not blocked. Archived, never deleted. |
+| Crop registration | `CR-<season code>-000001` | Planted area per season cannot exceed the plot. Closed seasons accept only past (harvested) crops. Harvest starts automatically when the first delivery from the crop arrives. |
+| Cane delivery | `DL-<season code>-000001` | Only for **approved** farmers and the **active** season. Registered → Arrived → (Accepted after weighment, Phase 4); Rejected or Cancelled with a reason. |
+
+Duplicate deliveries are prevented three ways: each form submission carries a request id (a retry
+returns the first delivery), slip numbers are unique within a season, and a vehicle can carry only one
+open delivery. Every print of a receipt is counted; reprints are marked as duplicate copies. Set
+`FACTORY_NAME` in `backend/.env` to print the factory's name on receipts.
+
+Accepted weight and acceptance come from the weighbridge module (Phase 4); until then deliveries that
+have arrived show *Awaiting weighment*.
+
+## Weighbridge (Phase 4)
+
+**Workflow (two weighings):** the loaded vehicle is weighed in (**gross**), unloads, and is weighed out
+empty (**tare**). The operator checks the weights and **confirms**; the delivery is then *Accepted*
+with **net = gross − tare** as its accepted weight, the vehicle is freed and the farmer gets an SMS and
+an in-app notice. Slip numbers look like `WS-2627-000001`.
+
+- **Automatic:** the weighbridge agent (`weighbridge-agent/`, see its README) runs on the PC next to the
+  indicator and sends readings with a per-device key. The desk shows the live weight and allows capture
+  only of a **stable, valid, recent** reading; that exact reading is stored with the weighment and can
+  back only one capture. The browser never touches the hardware.
+- **Manual fallback:** needs the `weighbridge.manual` permission and a reason; it is marked
+  *Manual entry* on the slip, in the record and in reports.
+- **Corrections:** the captured weights are never changed. A correction is requested with a reason and
+  must be approved by **someone else** (`weighbridge.correct_approve`); the approved value becomes the
+  weight used and the delivery's accepted weight is recalculated. Unfinished weighments are voided with a
+  reason instead; nothing is deleted.
+- **Devices:** connection settings and the frame pattern come from the indicator's manual. Real devices
+  stay inactive until a pattern is entered (the form can test it on a sample frame). Calibration
+  certificates are recorded per device; an expired calibration is shown as a warning.
+
+**MySQL time zones:** date filters and day reports do not rely on MySQL's time zone tables (they are
+usually not loaded on Windows), so they work on a plain installation.
+
+## Farmer finance (Phase 5)
+
+**Rule of the ledger:** every money event is one line in the farmer's ledger, positive when owed to the
+farmer and negative when paid or recovered. Lines are never edited or deleted; mistakes are corrected
+with reversal or revision lines, each with a reason and an audit entry.
+
+    outstanding = cane credits + approved adjustments − advances − deductions − payments
+
+**Units and rounding:** quantity is the accepted net weight in kg (from the weighbridge) ÷ 1000 =
+tonnes (exact). Rates are ₹ per tonne. Each delivery's amount = tonnes × rate, rounded **once** to the
+paisa, half up; totals are sums of those amounts. All arithmetic uses Python `Decimal`.
+
+**Pricing date:** the date the weighment was confirmed. The applicable rate is the approved rate for the
+delivery's season and variety with the latest effective date on or before that day; a variety's own
+rate beats an "all varieties" rate. Approved rates cannot change: a new rate gets a later date.
+
+**Two people for every money step** (enforced by the server, not only the screens):
+
+| Step | Done by (default) | Approved by (default) |
+|---|---|---|
+| Cane rate | Accounts Manager | Factory Manager |
+| Advance, deduction, adjustment | Accountant | Accounts Manager |
+| Payment | Accountant prepares | Accounts Manager approves; Accountant records the bank result |
+| Reversal of a paid payment | Accounts Manager | (not the person who recorded it as paid) |
+
+Deductions are only possible in **categories the factory defines** (none are built in) and need a reference.
+
+**Payments:** full or partial, several per farmer; a payment can never exceed what is outstanding after
+other open payments. Paid payments are allocated to deliveries oldest first, and the same rupee can
+never be allocated twice. Each farmer's account row is locked during money operations (tested with
+concurrent requests on MySQL). Approved bank transfers are downloaded as a CSV for the bank's portal
+(it contains full account numbers; the download is logged). The bank's result file (CSV:
+`payment_number,status,amount,bank_reference,paid_on,reason`) can be checked and then applied; rows
+that do not match exactly are reported, never forced.
+
+**Pricing workflow:** *Finance → Payment calculation* lists accepted deliveries as ready, posted, to
+revise (weight corrected or a rate approved later) or missing a rate. Posting adds the credit lines.
 
 ## Security model (Phase 1)
 

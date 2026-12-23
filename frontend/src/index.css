@@ -126,3 +126,19 @@
 .pt-safe {
   padding-top: env(safe-area-inset-top);
 }
+
+/* Printing a receipt prints only the receipt, not the navigation around it. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt,
+  .receipt * {
+    visibility: visible;
+  }
+  .receipt {
+    position: absolute;
+    inset: 0 0 auto 0;
+    width: 100%;
+  }
+}
